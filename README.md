@@ -1,25 +1,65 @@
-# Email Summary
+<h1 align="center">Email Summary</h1>
 
-## Overview
+<p align="center"><strong>Yesterday's inbox, in one email.</strong></p>
 
-This project is a Google Apps Script that summarizes daily emails and sends a summary to the user's email. It categorizes emails, highlights action items, and archives threads based on predefined rules.
+<p align="center">A Google Apps Script that summarizes your Gmail inbox with an LLM (Grok 4.5 through OpenRouter), emails you a daily digest with categories and action items, then archives and labels the threads.</p>
 
-## Installation
+<p align="center">
+  <a href="https://developers.google.com/apps-script"><img src="https://img.shields.io/badge/Google%20Apps%20Script-V8-4285f4.svg?logo=google&logoColor=white" alt="Google Apps Script, V8 runtime"></a>
+  <a href="tsconfig.json"><img src="https://img.shields.io/badge/TypeScript-100%25%20typed-3178c6.svg?logo=typescript&logoColor=white" alt="TypeScript, 100% type coverage"></a>
+  <a href="#how-it-works"><img src="https://img.shields.io/badge/works%20with-Gmail%20%C2%B7%20OpenRouter-6f42c1.svg" alt="Works with Gmail and OpenRouter"></a>
+</p>
 
-To set up the project, follow these steps:
+<p align="center">
+  <a href="#install"><img src="https://img.shields.io/badge/runs-daily%20trigger-2ea44f.svg" alt="Runs on a daily time-driven trigger"></a>
+  <a href="#does-it-send-my-emails-to-a-third-party"><img src="https://img.shields.io/badge/digest%20sent%20to-you%20only-2ea44f.svg" alt="Digest sent to you only"></a>
+  <a href="#does-it-send-my-emails-to-a-third-party"><img src="https://img.shields.io/badge/email%20text%20sent%20to-OpenRouter-e3b341.svg" alt="Email text sent to OpenRouter"></a>
+</p>
+
+<p align="center">
+  <a href="#install"><strong>Install</strong></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+
+![A daily digest email titled "Daily Email Summary" with made-up emails. It starts "Hello, Here is your summary of yesterday's emails:". Four entries follow, sorted by category: a newsletter "Weekly roundup: 5 tips for faster TypeScript builds"; a personal email "Sam asks if Saturday lunch at 12:30 still works" with a yellow action box "Reply to Sam to confirm Saturday lunch"; a support email "Ticket #5521 needs your router model to continue" with the action box "Send the router model number before Friday"; and a transaction "Order #48213 shipped, arrives Thursday". Each entry shows Subject, From, Category and a "View Original Email" link.](docs/images/digest.png)
+
+## Features
+
+- **One digest a day.** A time-driven trigger sends one HTML email, `📝 Daily Email Summary for YYYY-MM-DD`, to the Google account that runs the script. Each entry has a one-line summary, the subject, the sender, the category and a link to the original email.
+- **Nine categories.** marketing, personal, social-media, transactions, jobs, spam, newsletter, support and notifications, each with its emoji. The digest is sorted by category, newest first inside a category.
+- **Only the action items that matter.** The model flags an action item only when it is essential or time-sensitive. The digest shows it in a yellow box, and the thread gets the Gmail label `🤖 EmailSummary/⚠️ ActionRequired`.
+- **Inbox cleanup.** After the digest, the script archives every summarized thread except the `personal` category.
+- **Test switches.** Flags in `src/config.ts` turn sending, archiving and labeling off, so you can test without side effects.
+- **Retry on rate limits.** An OpenRouter HTTP 429 gets up to 3 attempts, 2 seconds apart. One failed email is logged and does not stop the run.
+- **Tested TypeScript.** `npm test` runs ESLint with zero warnings, a 100% type-coverage check, the Jest tests and the build.
+
+## How it works
+
+1. **Search.** Gmail search `in:inbox after:<yesterday>`, without earlier digests.
+2. **Summarize.** Each message goes to OpenRouter (`x-ai/grok-4.5`, low reasoning effort), which returns a category, a summary and an action item.
+3. **Send.** The script builds the HTML digest and sends it to you.
+4. **Archive and label.** The script archives the threads and labels the ones with an action item.
+
+The TypeScript source is in `src/`. `npm run build` compiles it to `dist/`, and clasp uploads `dist/` to Apps Script. Module map and design notes: [AGENTS.md](AGENTS.md) and [docs/](docs/system-overview.md).
+
+## Install
 
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/yourusername/email-summary.git
+   git clone https://github.com/joboyx/email-summary.git
    cd email-summary
    ```
 
 2. Install dependencies:
-   - Use `nvm` to install `node` and `npm`
+   - Use `nvm` to install `node` and `npm` (`.nvmrc` pins Node 22), then install the packages:
      ```bash
      nvm install
      nvm use
+     npm install
      ```
 
 3. Set up configuration files:
@@ -27,9 +67,9 @@ To set up the project, follow these steps:
 
      ```json
      {
-       "projectId": "emailsummary-438014",
-       "scriptId": "18591sxMWX_gcdwUgzcfiQcjzKhZGxWj1WPJPHrznwuhMNZDQbK7HaEz0",
-       "rootDir": "~/workspace/personal/email-summary/dist"
+       "projectId": "your-google-cloud-project-id",
+       "scriptId": "your-apps-script-id",
+       "rootDir": "/path/to/email-summary/dist"
      }
      ```
 
@@ -55,7 +95,7 @@ To set up the project, follow these steps:
    See [docs/clasp-auth.md](docs/clasp-auth.md) for `invalid_grant`, WSL/headless, and `setup:local` exiting with code 1 after credentials are saved.
 
 5. Set the OpenRouter API key in Apps Script:
-   - Open the [script editor](https://script.google.com/home/projects/18591sxMWX_gcdwUgzcfiQcjzKhZGxWj1WPJPHrznwuhMNZDQbK7HaEz0/edit) → **Project Settings** → **Script properties**
+   - Open your project in the [Apps Script editor](https://script.google.com/home) → **Project Settings** → **Script properties**
    - Add `OPENROUTER_API_KEY` with your OpenRouter API key ([openrouter.ai/keys](https://openrouter.ai/keys))
    - Remove legacy `OPENAI_API_KEY` if present
 
@@ -76,7 +116,6 @@ To set up the project, follow these steps:
 7. Create a trigger for the script to run daily (**one-time setup**):
 
    `npm run deploy` updates the fixed deployment in place; the trigger does **not** need to be recreated after each deploy. Set it up once:
-
    - Go to the Apps Script editor → Triggers → **Add Trigger**
    - Function: `summarizeAndSendDailyEmail`
    - Deployment: Version `@N` matching `meta.activeDeploymentVersion` in `package.json` (see `npm run deployments:list`)
@@ -87,29 +126,29 @@ To set up the project, follow these steps:
 
 ## Usage
 
-To run the script and send the daily email summary, use the following command:
+| Command              | Effect                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `npm start`          | Build, then run `summarizeAndSendDailyEmail` once on the pushed Apps Script code     |
+| `npm run start:push` | Build, push to Apps Script HEAD, then run `summarizeAndSendDailyEmail` once          |
+| `npm test`           | Local verification: lint with zero warnings, type coverage, Jest tests and the build |
+| `npm run watch`      | Watch the logs in the terminal                                                       |
+| `npm run watch:open` | Open the logs in a browser                                                           |
 
-```bash
-npm start
-```
+## Configuration
 
-To run local verification (lint with zero warnings, type coverage, Jest tests in `test/`, and build), use:
+Settings at the top of `src/config.ts`:
 
-```bash
-npm test
-```
+| Constant                               | Default         | Effect                                                |
+| -------------------------------------- | --------------- | ----------------------------------------------------- |
+| `EMAIL_SEND_ENABLED`                   | `true`          | Send the digest email                                 |
+| `EMAIL_ARCHIVE_ENABLED`                | `true`          | Archive the summarized threads                        |
+| `EMAIL_LABEL_ENABLED`                  | `true`          | Label threads that have an action item                |
+| `EMAIL_SEARCH_PREVIOUS_DAYS`           | `1`             | Number of days to look back                           |
+| `EMAIL_SEARCH_RESULT_LIMIT`            | `undefined`     | Maximum number of threads; `undefined` means no limit |
+| `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` | `['personal']`  | Categories that stay in the inbox                     |
+| `OPENROUTER_MODEL`                     | `x-ai/grok-4.5` | OpenRouter model id                                   |
 
-To watch the logs in the terminal, use:
-
-```bash
-npm run watch
-```
-
-To open the logs in a browser, use:
-
-```bash
-npm run watch:open
-```
+The time zone (`Asia/Manila`) and the OAuth scopes are in `src/appsscript.json`. More detail: [docs/configuration.md](docs/configuration.md).
 
 ## Deployment Process
 
@@ -118,19 +157,16 @@ After making local changes and testing, follow these steps to deploy to producti
 ### Pre-deployment Checklist
 
 - Run `npm run build` so `dist/` matches `src/`.
-- Ensure all debug configuration values in `src/config.ts` are set to their default production values:
-  - `EMAIL_SEND_ENABLED = true`
-  - `EMAIL_ARCHIVE_ENABLED = true`
-  - `EMAIL_LABEL_ENABLED = true`
-  - `EMAIL_SEARCH_PREVIOUS_DAYS = 1`
-  - `EMAIL_SEARCH_RESULT_LIMIT = undefined`
+- Ensure all debug configuration values in `src/config.ts` are set to their default production values (see [Configuration](#configuration)).
 
 ### Deployment Steps
 
 1. **Deploy the script:**
+
    ```bash
    npm run deploy
    ```
+
    Runs tests, pushes, redeploys in place, and updates `meta.activeDeploymentVersion` automatically.
 
 2. **Clean up old deployments (optional):**
@@ -147,8 +183,27 @@ After making local changes and testing, follow these steps to deploy to producti
 
 Use the [email-summary-deploy](.agents/skills/email-summary-deploy/SKILL.md) skill in your AI agent (Cursor, Codex, Claude Code, etc.) to run the full flow: config validation, deploy, deployment ID update, cleanup, and optional commit. If you prefer to execute each step manually, follow the procedures in Deployment Steps above.
 
+## FAQ
+
+### How do I get a daily AI summary of my Gmail inbox?
+
+Follow [Install](#install): deploy the script with clasp, add your OpenRouter API key as a script property, and add a daily time-driven trigger. Each morning you get one digest email with a summary, a category and any action item for each email.
+
+### Which AI model does it use, and can I change it?
+
+It uses Grok 4.5 (`x-ai/grok-4.5`) through the OpenRouter chat completions API. To use another model, set `OPENROUTER_MODEL` in `src/config.ts` to another OpenRouter model id and deploy again.
+
+### Does it send my emails to a third party?
+
+Yes. The subject, the sender and the plain-text body of each email go to OpenRouter, which passes them to the model provider. The digest goes only to your own Google account. See [docs/security-and-compliance.md](docs/security-and-compliance.md).
+
+### Will it archive emails I still need to act on?
+
+Yes, unless they are in the `personal` category: archiving does not check the action item. Those threads keep the `🤖 EmailSummary/⚠️ ActionRequired` label, so you find them under that label. To keep more categories in the inbox, add them to `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE`.
+
 ## References
 
 - [Clasp authentication (this project)](docs/clasp-auth.md) — global vs local credentials, troubleshooting
+- [Troubleshooting](docs/troubleshooting.md) and [operations](docs/operations.md)
 - [clasp GitHub repository](https://github.com/google/clasp)
 - [clasp run documentation](https://github.com/google/clasp/blob/master/docs/run.md)
