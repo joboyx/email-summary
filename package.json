@@ -30,7 +30,7 @@
     "activeDeploymentVersion": 82
   },
   "author": "",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "description": "",
   "lint-staged": {
     "*": "prettier --write --ignore-unknown"
