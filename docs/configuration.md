@@ -5,17 +5,19 @@
 - `EMAIL_SEND_ENABLED` (default `true`): Enables sending the digest email. Set to `false` during testing to dry-run the pipeline.
 - `EMAIL_ARCHIVE_ENABLED` (default `true`): Determines whether processed threads are archived.
 - `EMAIL_LABEL_ENABLED` (default `true`): Controls whether action-required labels are added.
-- `EMAIL_SEARCH_PREVIOUS_DAYS` (default `1`): Number of days back to include in the Gmail search.
+- `EMAIL_SEARCH_PREVIOUS_DAYS` (default `1`): Number of days back to include in the Gmail search when no `EMAIL_SEARCH_WATERMARK` is stored (first run).
 - `EMAIL_SEARCH_RESULT_LIMIT` (default `undefined`): Maximum number of threads processed. Leave `undefined` for no limit.
-- `EMAIL_MAX_CONTENT_LENGTH` (`1_000_000`): Maximum characters from each message forwarded to OpenRouter.
+- `EMAIL_MAX_CONTENT_LENGTH` (`15_000`): Maximum characters from each message forwarded to OpenRouter, after quoted reply text is removed.
 - `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` (`["personal"]`): Categories exempted from archiving.
 - `EMAIL_LABEL_ROOT` (`"🤖 EmailSummary"`): Root label name for auto-created labels.
 - `EMAIL_LABEL_ACTION_REQUIRED` (derived): Full label applied when action items exist.
-- `OPENROUTER_MODEL` (`"x-ai/grok-4.5"`), `OPENROUTER_MAX_TOKENS` (`250_000`): Model and completion token budget for chat completions. Reasoning effort is `low`.
+- `OPENROUTER_MODEL` (`"~openai/gpt-luna-latest"`), `OPENROUTER_MAX_TOKENS` (`4_000`): Model alias and completion token budget for chat completions. Reasoning effort is `low`.
+- `OPENROUTER_BATCH_SIZE` (`5`): Number of OpenRouter requests sent in parallel.
 
 ## Script Properties
 
 - `OPENROUTER_API_KEY`: Required for authenticating to the OpenRouter API. Configure via Apps Script UI (`Project Settings > Script properties`). Remove legacy `OPENAI_API_KEY` after migration.
+- `EMAIL_SEARCH_WATERMARK`: Written by the script; the start time (ISO 8601) of the last fully successful run, used as the search start. Delete it to fall back to the `EMAIL_SEARCH_PREVIOUS_DAYS` window.
 
 ## Apps Script Project Settings (`src/appsscript.json`)
 

@@ -1,46 +1,77 @@
 /**
- * Gmail search string construction and message retrieval/normalization.
+ * Gmail search window (watermark), search string construction, and message retrieval/normalization.
  */
 
 /**
- * Build a Gmail `after:` search fragment for messages on or after the date N days ago.
- * @param n Number of days before today to start the search window.
- * @returns Gmail search date clause, e.g. `after:2026/05/21`.
+ * Get the start of the search window: the start time of the last fully successful run.
+ * @returns Window start and whether it came from the stored watermark.
  */
-function getSearchStringForLastNDays(n: number): string {
-  const today = new Date();
-  const nDaysAgo = new Date(today);
-  nDaysAgo.setDate(today.getDate() - n);
+function getSearchWindow(): SearchWindow {
+  const stored = PropertiesService.getScriptProperties().getProperty(
+    EMAIL_SEARCH_WATERMARK_PROPERTY,
+  );
 
-  const year = nDaysAgo.getFullYear();
-  const month = (nDaysAgo.getMonth() + 1).toString().padStart(2, '0');
-  const day = nDaysAgo.getDate().toString().padStart(2, '0');
-  const formattedDate = `${year}/${month}/${day}`;
+  if (stored) {
+    const start = new Date(stored);
+    console.log(`watermark: ${start.toISOString()} (last successful run start)`);
+    return { start, fromWatermark: true };
+  }
 
-  return `after:${formattedDate}`;
+  // First run, or a run before the watermark existed: legacy window from 00:00 N days ago (script time zone).
+  const start = new Date();
+  start.setDate(start.getDate() - EMAIL_SEARCH_PREVIOUS_DAYS);
+  start.setHours(0, 0, 0, 0);
+  console.log(`watermark: none stored, using first-run window start ${start.toISOString()}`);
+  return { start, fromWatermark: false };
 }
 
 /**
- * Search inbox for recent threads and normalize matching messages into pipeline inputs.
- * @returns Email payloads ready for OpenRouter summarization.
+ * Store a run start time as the search watermark for the next run.
+ * @param runStart Start time of a fully successful run.
  */
-function getPreviousDayEmails(): EmailInput[] {
-  const searchString = `in:inbox ${getSearchStringForLastNDays(EMAIL_SEARCH_PREVIOUS_DAYS)} -subject:"${EMAIL_SUBJECT.split(' for')[0]}"`;
+function saveSearchWatermark(runStart: Date): void {
+  PropertiesService.getScriptProperties().setProperty(
+    EMAIL_SEARCH_WATERMARK_PROPERTY,
+    runStart.toISOString(),
+  );
+  console.log(`watermark saved: ${runStart.toISOString()}`);
+}
+
+/**
+ * Remove quoted reply text from a plain-text body and cap its length for the model.
+ * Drops lines that start with `>` and everything from an `On <...> wrote:` reply header onward.
+ * @param plainBody Plain-text message body from Gmail.
+ * @returns Body text of the new message, at most `EMAIL_MAX_CONTENT_LENGTH` characters.
+ */
+function prepareEmailBodyForModel(plainBody: string): string {
+  const lines = plainBody.split(/\r?\n/);
+  const replyHeaderIndex = lines.findIndex((line) => /^On .+ wrote:$/.test(line.trim()));
+  const ownLines = replyHeaderIndex === -1 ? lines : lines.slice(0, replyHeaderIndex);
+
+  return ownLines
+    .filter((line) => !line.startsWith('>'))
+    .join('\n')
+    .substring(0, EMAIL_MAX_CONTENT_LENGTH);
+}
+
+/**
+ * Search the inbox for messages dated at or after the window start and normalize them into pipeline inputs.
+ * @param windowStart Earliest message date to include.
+ * @returns The Gmail search string used and the email payloads ready for OpenRouter summarization.
+ */
+function getInboxEmailsSince(windowStart: Date): InboxSearchResult {
+  const afterEpochSeconds = Math.floor(windowStart.getTime() / 1000);
+  const searchString = `in:inbox after:${afterEpochSeconds} -subject:"${EMAIL_SUBJECT.split(' for')[0]}"`;
   console.log('searchString: ', searchString);
   let threads = GmailApp.search(searchString);
   const emails: EmailInput[] = [];
 
   threads = threads.slice(0, EMAIL_SEARCH_RESULT_LIMIT);
 
-  const today = new Date();
-  const nDaysAgo = new Date(today);
-  nDaysAgo.setDate(today.getDate() - EMAIL_SEARCH_PREVIOUS_DAYS);
-  nDaysAgo.setHours(0, 0, 0, 0);
-
   for (const thread of threads) {
     const messages = thread.getMessages();
 
-    const recentMessages = messages.filter((message) => message.getDate() >= nDaysAgo);
+    const recentMessages = messages.filter((message) => message.getDate() >= windowStart);
 
     recentMessages.forEach((message) => {
       const email: EmailInput = {
@@ -49,7 +80,7 @@ function getPreviousDayEmails(): EmailInput[] {
         messageDate: message.getDate().toISOString(),
         from: message.getFrom(),
         subject: message.getSubject(),
-        content: message.getPlainBody().substring(0, EMAIL_MAX_CONTENT_LENGTH),
+        content: prepareEmailBodyForModel(message.getPlainBody()),
         link: message.getThread().getPermalink(),
       };
       console.log('email: ', JSON.stringify(email, undefined, 2));
@@ -57,5 +88,5 @@ function getPreviousDayEmails(): EmailInput[] {
     });
   }
 
-  return emails;
+  return { searchString, emails };
 }

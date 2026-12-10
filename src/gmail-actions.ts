@@ -5,15 +5,16 @@
 /**
  * Send the formatted digest to the configured recipient when sending is enabled.
  * @param formattedSummary HTML body produced by `formatSummariesAsHTML`.
+ * @param subject Mail subject; the dry run passes a prefixed subject.
  */
-function sendSummaryEmail(formattedSummary: string): void {
+function sendSummaryEmail(formattedSummary: string, subject: string = EMAIL_SUBJECT): void {
   if (!EMAIL_SEND_ENABLED) {
     return;
   }
 
   const data: GoogleAppsScript.Mail.MailAdvancedParameters = {
     to: EMAIL_RECIPIENT,
-    subject: EMAIL_SUBJECT,
+    subject,
     htmlBody: formattedSummary,
   };
 

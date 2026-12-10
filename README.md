@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Yesterday's inbox, in one email.</strong></p>
 
-<p align="center">A Google Apps Script that summarizes your Gmail inbox with an LLM (Grok 4.5 through OpenRouter), emails you a daily digest with categories and action items, then archives and labels the threads.</p>
+<p align="center">A Google Apps Script that summarizes your Gmail inbox with an LLM (GPT Luna through OpenRouter), emails you a daily digest with categories and action items, then archives and labels the threads.</p>
 
 <p align="center">
   <a href="https://developers.google.com/apps-script"><img src="https://img.shields.io/badge/Google%20Apps%20Script-V8-4285f4.svg?logo=google&logoColor=white" alt="Google Apps Script, V8 runtime"></a>
@@ -33,13 +33,15 @@
 - **Only the action items that matter.** The model flags an action item only when it is essential or time-sensitive. The digest shows it in a yellow box, and the thread gets the Gmail label `🤖 EmailSummary/⚠️ ActionRequired`.
 - **Inbox cleanup.** After the digest, the script archives every summarized thread except the `personal` category.
 - **Test switches.** Flags in `src/config.ts` turn sending, archiving and labeling off, so you can test without side effects.
-- **Retry on rate limits.** An OpenRouter HTTP 429 gets up to 3 attempts, 2 seconds apart. One failed email is logged and does not stop the run.
+- **Retry on rate limits.** An OpenRouter HTTP 429 gets up to 3 attempts, 2 seconds apart.
+- **Loud failures, no lost days.** Any error fails the run, so Apps Script emails you. A failed email does not stop the digest: the digest says how many could not be summarized, those stay in the inbox, then the run fails. The next run searches from the start of the last fully successful run, so it covers the missed period.
+- **Dry run.** Run `dryRunDailySummary` to get a `🧪 DRY RUN` digest with search and model diagnostics; it does not archive, label or move the search start.
 - **Tested TypeScript.** `npm test` runs ESLint with zero warnings, a 100% type-coverage check, the Jest tests and the build.
 
 ## How it works
 
-1. **Search.** Gmail search `in:inbox after:<yesterday>`, without earlier digests.
-2. **Summarize.** Each message goes to OpenRouter (`x-ai/grok-4.5`, low reasoning effort), which returns a category, a summary and an action item.
+1. **Search.** Gmail search `in:inbox after:<start of the last successful run>`, without earlier digests. Before the first successful run, the search starts at 00:00 yesterday.
+2. **Summarize.** Each message, without quoted reply text, goes to OpenRouter (`~openai/gpt-luna-latest`, low reasoning effort) in parallel batches of 5. The model returns a category, a summary and an action item.
 3. **Send.** The script builds the HTML digest and sends it to you.
 4. **Archive and label.** The script archives the threads and labels the ones with an action item.
 
@@ -138,15 +140,20 @@ The TypeScript source is in `src/`. `npm run build` compiles it to `dist/`, and 
 
 Settings at the top of `src/config.ts`:
 
-| Constant                               | Default         | Effect                                                |
-| -------------------------------------- | --------------- | ----------------------------------------------------- |
-| `EMAIL_SEND_ENABLED`                   | `true`          | Send the digest email                                 |
-| `EMAIL_ARCHIVE_ENABLED`                | `true`          | Archive the summarized threads                        |
-| `EMAIL_LABEL_ENABLED`                  | `true`          | Label threads that have an action item                |
-| `EMAIL_SEARCH_PREVIOUS_DAYS`           | `1`             | Number of days to look back                           |
-| `EMAIL_SEARCH_RESULT_LIMIT`            | `undefined`     | Maximum number of threads; `undefined` means no limit |
-| `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` | `['personal']`  | Categories that stay in the inbox                     |
-| `OPENROUTER_MODEL`                     | `x-ai/grok-4.5` | OpenRouter model id                                   |
+| Constant                               | Default                   | Effect                                                 |
+| -------------------------------------- | ------------------------- | ------------------------------------------------------ |
+| `EMAIL_SEND_ENABLED`                   | `true`                    | Send the digest email                                  |
+| `EMAIL_ARCHIVE_ENABLED`                | `true`                    | Archive the summarized threads                         |
+| `EMAIL_LABEL_ENABLED`                  | `true`                    | Label threads that have an action item                 |
+| `EMAIL_SEARCH_PREVIOUS_DAYS`           | `1`                       | Days to look back when no successful run is stored yet |
+| `EMAIL_SEARCH_RESULT_LIMIT`            | `undefined`               | Maximum number of threads; `undefined` means no limit  |
+| `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` | `['personal']`            | Categories that stay in the inbox                      |
+| `EMAIL_MAX_CONTENT_LENGTH`             | `15000`                   | Maximum body characters sent to the model per email    |
+| `OPENROUTER_MODEL`                     | `~openai/gpt-luna-latest` | OpenRouter model id or alias                           |
+| `OPENROUTER_MAX_TOKENS`                | `4000`                    | `max_completion_tokens` per request                    |
+| `OPENROUTER_BATCH_SIZE`                | `5`                       | Requests sent in parallel                              |
+
+The script stores the start of the last fully successful run in the script property `EMAIL_SEARCH_WATERMARK`. Delete it to search from 00:00 yesterday again.
 
 The time zone (`Asia/Manila`) and the OAuth scopes are in `src/appsscript.json`. More detail: [docs/configuration.md](docs/configuration.md).
 
@@ -191,7 +198,7 @@ Follow [Install](#install): deploy the script with clasp, add your OpenRouter AP
 
 ### Which AI model does it use, and can I change it?
 
-It uses Grok 4.5 (`x-ai/grok-4.5`) through the OpenRouter chat completions API. To use another model, set `OPENROUTER_MODEL` in `src/config.ts` to another OpenRouter model id and deploy again.
+It uses the latest GPT Luna (OpenRouter alias `~openai/gpt-luna-latest`) through the OpenRouter chat completions API. The log shows the model id that the alias resolved to. To use another model, set `OPENROUTER_MODEL` in `src/config.ts` to another OpenRouter model id and deploy again.
 
 ### Does it send my emails to a third party?
 

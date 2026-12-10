@@ -9,21 +9,21 @@
 
 ## Model
 
-- Model: `x-ai/grok-4.5` (Grok 4.5 with low reasoning effort)
-- Pricing and behavior are tied to xAI’s Grok 4.5 rates on OpenRouter; monitor usage after model or pricing changes.
+- Model: `~openai/gpt-luna-latest` (OpenRouter alias for the latest GPT Luna, low reasoning effort)
+- The alias can move to a new model. The run logs `OpenRouter resolved model: <id>` from the first response, so a change is visible in the logs; monitor usage after a model or pricing change.
 
 ## Request Structure
 
 ```json
 {
-  "model": "x-ai/grok-4.5",
+  "model": "~openai/gpt-luna-latest",
   "messages": [
     {
       "role": "user",
       "content": "... see prompt template ..."
     }
   ],
-  "max_completion_tokens": 250000,
+  "max_completion_tokens": 4000,
   "reasoning": {
     "effort": "low",
     "exclude": true
@@ -49,15 +49,15 @@
 ## Error Handling
 
 - Missing `OPENROUTER_API_KEY` throws before any API calls with a message pointing to script properties.
-- `fetchOpenRouterChatCompletion` uses `muteHttpExceptions` and validates the response before parsing `choices`.
-- HTTP 429 and `{ error: { code: 429 } }` responses retry up to 3 times with a 2s delay between attempts.
-- Other API errors throw with the OpenRouter message instead of failing on undefined `choices`.
-- Per-email failures log `Failed to summarize email: <subject>. Error: <message>`; processing continues for remaining messages.
+- `fetchOpenRouterChatCompletions` sends a batch of `OPENROUTER_BATCH_SIZE` (5) requests in parallel with `UrlFetchApp.fetchAll` and `muteHttpExceptions`, and validates each response before parsing `choices`. Each batch logs its elapsed ms.
+- HTTP 429 and `{ error: { code: 429 } }` responses retry up to 3 attempts with a 2s delay; only the rate-limited requests are sent again.
+- Other API errors become a failed result with the OpenRouter message instead of failing on undefined `choices`.
+- Per-email failures log `Failed to summarize email: <subject>. Error: <message>`; processing continues for remaining messages, and the failed emails are reported to the entry point (see `docs/email-pipeline.md`).
 
 ## Token Management
 
-- `EMAIL_MAX_CONTENT_LENGTH` (`1_000_000`) controls message body size prior to API call.
-- `OPENROUTER_MAX_TOKENS` (`250_000`) caps completion size via `max_completion_tokens`. Keep this well under the model context window so input + output does not exceed Grok 4.5’s 500k limit.
+- `EMAIL_MAX_CONTENT_LENGTH` (`15_000`) caps the message body after quoted reply text is removed.
+- `OPENROUTER_MAX_TOKENS` (`4_000`) caps completion size via `max_completion_tokens`.
 
 ## Migration from OpenAI Direct
 

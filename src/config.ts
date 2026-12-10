@@ -13,7 +13,11 @@ const EMAIL_SEARCH_RESULT_LIMIT: number | undefined = undefined; // !!! should b
 
 const EMAIL_RECIPIENT = Session.getActiveUser().getEmail();
 const EMAIL_SUBJECT = `📝 Daily Email Summary for ${new Date().toISOString().split('T')[0]}`;
-const EMAIL_MAX_CONTENT_LENGTH = 1000000;
+const EMAIL_DRY_RUN_SUBJECT_PREFIX = '🧪 DRY RUN · ';
+// Max characters of each email body sent to the model, after quoted reply text is removed.
+const EMAIL_MAX_CONTENT_LENGTH = 15000;
+// Script property that holds the start time (ISO 8601) of the last fully successful run.
+const EMAIL_SEARCH_WATERMARK_PROPERTY = 'EMAIL_SEARCH_WATERMARK';
 const EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE = ['personal'];
 const EMAIL_LABEL_ROOT = '🤖 EmailSummary';
 const EMAIL_LABEL_ACTION_REQUIRED = `${EMAIL_LABEL_ROOT}/⚠️ ActionRequired`;
@@ -21,8 +25,11 @@ const EMAIL_LABEL_ACTION_REQUIRED = `${EMAIL_LABEL_ROOT}/⚠️ ActionRequired`;
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_API_KEY =
   PropertiesService.getScriptProperties().getProperty('OPENROUTER_API_KEY');
-const OPENROUTER_MODEL = 'x-ai/grok-4.5';
-const OPENROUTER_MAX_TOKENS = 250000;
+// OpenRouter alias for the latest GPT Luna; the resolved model id is logged once per run.
+const OPENROUTER_MODEL = '~openai/gpt-luna-latest';
+const OPENROUTER_MAX_TOKENS = 4000;
+// Number of OpenRouter requests sent in parallel with `UrlFetchApp.fetchAll`.
+const OPENROUTER_BATCH_SIZE = 5;
 const OPENROUTER_MAX_RETRIES = 3;
 const OPENROUTER_RETRY_DELAY_MS = 2000;
 
