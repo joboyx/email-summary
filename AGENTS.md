@@ -10,7 +10,7 @@ This is a Google Apps Script that automatically summarizes daily emails using Op
 
 - **Runtime**: Google Apps Script (V8 runtime) ⚙️
 - **Language**: TypeScript (compiled to JavaScript for Apps Script)
-- **APIs**: Gmail API, OpenRouter API (`x-ai/grok-4.5`, low reasoning), Google Script Services
+- **APIs**: Gmail API, OpenRouter API (`~openai/gpt-luna-latest`, low reasoning), Google Script Services
 - **Deployment**: Google clasp CLI tool
 - **Node Version**: v22 (see `.nvmrc`)
 
@@ -33,15 +33,15 @@ This is a Google Apps Script that automatically summarizes daily emails using Op
 | `openrouter.ts`    | OpenRouter API client and summarization prompt/parse logic          |
 | `html-format.ts`   | Digest HTML builder and category legend                             |
 | `gmail-actions.ts` | Send digest, archive threads, labels, label cache                   |
-| `main.ts`          | Entry point: `summarizeAndSendDailyEmail` orchestration             |
+| `main.ts`          | Entry points: `summarizeAndSendDailyEmail`, `dryRunDailySummary`    |
 | `appsscript.json`  | Manifest (timezone, scopes, runtime); copied to `dist/` on build    |
 
 Apps Script loads all compiled `.js` files in `dist/` into a shared global namespace (`tsconfig` `module: "None"`). No duplicate function names across files.
 
 ### Email Processing Pipeline
 
-1. **Email Retrieval**: Searches inbox for emails from the last N days
-2. **AI Summarization**: Each email is processed by OpenRouter to generate category, summary, and action items
+1. **Email Retrieval**: Searches inbox for emails since the start of the last fully successful run (Script Property `EMAIL_SEARCH_WATERMARK`; with none stored, since 00:00 `EMAIL_SEARCH_PREVIOUS_DAYS` days ago)
+2. **AI Summarization**: OpenRouter generates category, summary, and action item per email; requests go out in parallel batches of `OPENROUTER_BATCH_SIZE`
 3. **Summary Generation**: Creates HTML-formatted email with categorized summaries
 4. **Email Delivery**: Sends summary email to user
 5. **Post-processing**: Archives threads and adds labels based on rules
@@ -53,8 +53,10 @@ Key configuration variables at the top of `src/config.ts`:
 - `EMAIL_SEND_ENABLED`: Controls email sending (set to `false` for testing)
 - `EMAIL_ARCHIVE_ENABLED`: Controls automatic archiving
 - `EMAIL_LABEL_ENABLED`: Controls label management
-- `EMAIL_SEARCH_PREVIOUS_DAYS`: Number of days to look back for emails
+- `EMAIL_SEARCH_PREVIOUS_DAYS`: Days to look back when no search watermark is stored (first run)
 - `EMAIL_SEARCH_RESULT_LIMIT`: Limit number of emails processed
+
+`dryRunDailySummary` runs search and summarize, sends the digest only to the owner with a `🧪 DRY RUN · ` subject and a diagnostics block, and never archives, labels, or moves the watermark.
 
 ## Development Commands
 
@@ -129,7 +131,8 @@ OAuth 2.0 credentials file from Google Cloud Console for desktop application.
 
 Set in Google Apps Script > Settings > Script properties:
 
-- `OPENROUTER_API_KEY`: Your OpenRouter API key for Grok 4.5 (`x-ai/grok-4.5`) access
+- `OPENROUTER_API_KEY`: Your OpenRouter API key
+- `EMAIL_SEARCH_WATERMARK`: Written by the script after each fully successful run (start time, ISO 8601); delete it to fall back to the first-run window
 
 ## Email Categories System
 
@@ -150,7 +153,7 @@ The script uses a predefined categorization system with emojis:
 ### Search and Processing
 
 - Searches inbox for recent emails (excludes previous summaries)
-- Processes email content (truncated to `EMAIL_MAX_CONTENT_LENGTH`)
+- Processes email content (quoted reply text removed, then truncated to `EMAIL_MAX_CONTENT_LENGTH`)
 - Extracts thread and message IDs for operations
 
 ### Labeling System
@@ -179,7 +182,7 @@ The script sends structured prompts to OpenRouter with:
 
 - Parses AI response for category, summary, and action items
 - Validates emoji usage in summaries
-- Handles API errors gracefully with logging
+- Retries only rate-limited (HTTP 429) requests; logs per-batch time and the resolved model id once per run
 
 ## Automation Setup
 
@@ -211,9 +214,9 @@ One-time UI setup in Apps Script → Triggers, bound to `meta.activeDeploymentVe
 
 ### Error Handling
 
-- Main function returns success/error objects
-- Individual email processing failures are logged but don't stop execution
-- API errors are caught and logged with context
+- `summarizeAndSendDailyEmail` logs and rethrows every error, so Apps Script marks the run failed and emails the owner
+- A failed email does not stop the run: the digest is sent with a "N email(s) could not be summarized" line, its thread is not archived or labelled, then the run throws
+- The watermark moves only after a run with send, archive, and label done and zero failed emails, so the next run covers a failed run's period
 
 ### Performance Considerations
 

@@ -17,7 +17,7 @@ const sampleSummary: EmailSummary = {
 
 describe('formatSummariesAsHTML', () => {
   test('renders summary rows, action items, and category legend', () => {
-    const html = gas().formatSummariesAsHTML([sampleSummary]);
+    const html = gas().formatSummariesAsHTML([sampleSummary], 0);
 
     expect(html).toContain('Daily Email Summary');
     expect(html).toContain('💼 Project update ready');
@@ -25,17 +25,30 @@ describe('formatSummariesAsHTML', () => {
     expect(html).toContain('Review deck');
     expect(html).toContain('https://mail.example/thread-1');
     expect(html).toContain('marketing - Promotional content');
+    expect(html).not.toContain('could not be summarized');
+    expect(html).not.toContain('Dry run diagnostics');
   });
 
   test('omits action item block when actionItem is None', () => {
-    const html = gas().formatSummariesAsHTML([
-      {
-        ...sampleSummary,
-        actionItem: 'None',
-      },
-    ]);
+    const html = gas().formatSummariesAsHTML(
+      [
+        {
+          ...sampleSummary,
+          actionItem: 'None',
+        },
+      ],
+      0,
+    );
 
     expect(html).not.toContain('background: #fff3cd');
+  });
+
+  test('shows the failed-email count above the summaries', () => {
+    const html = gas().formatSummariesAsHTML([sampleSummary], 2);
+
+    const notice = '2 email(s) could not be summarized — they stay in your inbox';
+    expect(html).toContain(notice);
+    expect(html.indexOf(notice)).toBeLessThan(html.indexOf('💼 Project update ready'));
   });
 });
 

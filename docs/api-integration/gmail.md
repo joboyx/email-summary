@@ -10,14 +10,14 @@
 
 ## Search Strategy
 
-- Query pattern: `in:inbox after:<YYYY/MM/DD> -subject:"📝 Daily Email Summary"`.
-- `getSearchStringForLastNDays(n)` computes the `after:` date anchored to midnight n days ago.
-- Local filtering enforces the same cutoff on individual messages (important when threads contain older replies).
+- Query pattern: `in:inbox after:<epoch seconds> -subject:"📝 Daily Email Summary"`.
+- `getSearchWindow()` returns the window start: the script property `EMAIL_SEARCH_WATERMARK` (start of the last fully successful run), or 00:00 `EMAIL_SEARCH_PREVIOUS_DAYS` days ago when none is stored.
+- Local filtering keeps messages dated at or after the window start (important when threads contain older replies).
 
 ## Message Normalization
 
 - For each message in matched threads:
-  - Extract `message.getId()`, `thread.getId()`, `message.getDate()`, `getFrom()`, `getSubject()`, `getPlainBody()` (trimmed), `thread.getPermalink()`.
+  - Extract `message.getId()`, `thread.getId()`, `message.getDate()`, `getFrom()`, `getSubject()`, `getPlainBody()` (quoted reply text removed, then capped), `thread.getPermalink()`.
   - Emails logged as JSON for debugging.
 
 ## Archiving

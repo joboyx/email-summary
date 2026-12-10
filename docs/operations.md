@@ -16,7 +16,7 @@
 ## Quotas & Limits
 
 - **Apps Script**: Execution time per trigger, Gmail daily send quota, Gmail read/modify API limits.
-- **OpenRouter**: Token throughput and rate limits; request is sized for individual emails, so throughput depends on inbox volume. Low reasoning on `x-ai/grok-4.5` keeps per-email cost down—watch usage after volume spikes.
+- **OpenRouter**: Token throughput and rate limits; request is sized for individual emails, so throughput depends on inbox volume. Low reasoning on `~openai/gpt-luna-latest` keeps per-email cost down—watch usage after volume spikes.
 
 ## Maintenance Tasks
 
@@ -26,7 +26,7 @@
 
 ## Incident Response
 
-- Failed OpenRouter responses are logged but skipped; monitor for repeated failures, which may result in missing summaries.
+- Failed OpenRouter responses are logged; the digest still goes out with a count of the emails that could not be summarized, those emails stay in the inbox, and the run fails so Apps Script emails the owner. The next run searches from the last successful run and picks them up again.
 - Emoji validation warnings indicate taxonomy mismatches. If frequent, adjust prompt or `EMAIL_CATEGORIES` definitions.
 - If Gmail archiving misbehaves, temporarily disable `EMAIL_ARCHIVE_ENABLED` to halt state changes while investigating.
 

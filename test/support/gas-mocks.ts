@@ -5,9 +5,12 @@ export function createGasTestMocks(): GasTestMocks {
   return {
     sessionEmail: 'test@example.com',
     scriptProperties: { OPENROUTER_API_KEY: 'test-api-key' },
+    scriptPropertyWrites: [],
     urlFetchResponses: [],
     urlFetchCalls: [],
+    urlFetchAllBatchSizes: [],
     sentEmails: [],
+    gmailSearchQueries: [],
     gmailThreads: new Map(),
     gmailLabels: new Map(),
     archivedThreadIds: [],
@@ -20,9 +23,12 @@ export function createGasTestMocks(): GasTestMocks {
 }
 
 export function resetGasTestMocks(mocks: GasTestMocks): void {
+  mocks.scriptPropertyWrites = [];
   mocks.urlFetchResponses = [];
   mocks.urlFetchCalls = [];
+  mocks.urlFetchAllBatchSizes = [];
   mocks.sentEmails = [];
+  mocks.gmailSearchQueries = [];
   mocks.gmailThreads = new Map();
   mocks.gmailLabels = new Map();
   mocks.archivedThreadIds = [];
@@ -47,6 +53,10 @@ export function installGasMocks(mocks: GasTestMocks, target: typeof globalThis =
   globals.PropertiesService = {
     getScriptProperties: () => ({
       getProperty: (key: string) => mocks.scriptProperties[key] ?? null,
+      setProperty: (key: string, value: string) => {
+        mocks.scriptPropertyWrites.push({ key, value });
+        mocks.scriptProperties[key] = value;
+      },
     }),
   };
 
@@ -69,17 +79,20 @@ export function installGasMocks(mocks: GasTestMocks, target: typeof globalThis =
   };
 
   globals.UrlFetchApp = {
-    fetch: (url: string, options?: GoogleAppsScript.URL_Fetch.URLFetchRequestOptions) => {
-      mocks.urlFetchCalls.push({ url, options: options ?? {} });
-      const next = mocks.urlFetchResponses.shift();
-      if (!next) {
-        throw new Error(`UrlFetchApp.fetch called without a queued response for ${url}`);
-      }
+    fetchAll: (requests: GoogleAppsScript.URL_Fetch.URLFetchRequest[]) => {
+      mocks.urlFetchAllBatchSizes.push(requests.length);
+      return requests.map(({ url, ...options }) => {
+        mocks.urlFetchCalls.push({ url, options });
+        const next = mocks.urlFetchResponses.shift();
+        if (!next) {
+          throw new Error(`UrlFetchApp.fetchAll called without a queued response for ${url}`);
+        }
 
-      return {
-        getResponseCode: () => next.status,
-        getContentText: () => next.body,
-      };
+        return {
+          getResponseCode: () => next.status,
+          getContentText: () => next.body,
+        };
+      });
     },
   };
 
@@ -91,7 +104,7 @@ export function installGasMocks(mocks: GasTestMocks, target: typeof globalThis =
 
   globals.GmailApp = {
     search: (query: string) => {
-      void query;
+      mocks.gmailSearchQueries.push(query);
       return [...mocks.gmailThreads.values()] as unknown as GoogleAppsScript.Gmail.GmailThread[];
     },
     getThreadById: (threadId: string) => {
@@ -121,6 +134,13 @@ export function installGasMocks(mocks: GasTestMocks, target: typeof globalThis =
       mocks.archivedThreadIds.push(thread.getId());
     },
   };
+}
+
+/**
+ * Queue-ready OpenRouter HTTP 200 reply with the given assistant content.
+ */
+export function openRouterReply(content: string, model?: string): UrlFetchMockResponse {
+  return { status: 200, body: JSON.stringify({ model, choices: [{ message: { content } }] }) };
 }
 
 export function createMockThread(

@@ -2,14 +2,14 @@
 
 ## Purpose
 
-This Google Apps Script project assembles a daily digest of recent Gmail messages. It queries the inbox for messages from the previous day, sends each message to OpenRouter for categorization and summarization, formats the results into an HTML report, delivers that report via email, and optionally archives and labels the processed threads. The goal is to keep the user informed while reducing inbox clutter.
+This Google Apps Script project assembles a daily digest of recent Gmail messages. It queries the inbox for messages since the start of the last fully successful run, sends each message to OpenRouter for categorization and summarization, formats the results into an HTML report, delivers that report via email, and optionally archives and labels the processed threads. The goal is to keep the user informed while reducing inbox clutter.
 
 ## Current Scope
 
 - Processes only the active user's inbox (`Session.getActiveUser()`).
-- Considers messages from the last `EMAIL_SEARCH_PREVIOUS_DAYS` days (default 1). Older threads are ignored.
+- Considers messages since the start of the last fully successful run (script property `EMAIL_SEARCH_WATERMARK`); with none stored, from 00:00 `EMAIL_SEARCH_PREVIOUS_DAYS` days ago (default 1). Older messages are ignored.
 - Excludes prior summary emails by filtering the subject prefix (`Daily Email Summary`).
-- Truncates message bodies to `EMAIL_MAX_CONTENT_LENGTH` (1,000,000 characters) before sending them to OpenRouter.
+- Removes quoted reply text and truncates message bodies to `EMAIL_MAX_CONTENT_LENGTH` (15,000 characters) before sending them to OpenRouter.
 - Uses a fixed taxonomy of nine categories (`EMAIL_CATEGORIES`) with emoji prefixes.
 - Sends summaries through Gmail and optionally archives threads and applies action-required labels.
 
@@ -17,7 +17,7 @@ This Google Apps Script project assembles a daily digest of recent Gmail message
 
 - **Primary user**: Gmail account owner receiving the digest email.
 - **Maintainers**: Developers managing the Apps Script and associated deployment scripts.
-- **External services**: OpenRouter (OpenAI-compatible chat completions via `x-ai/grok-4.5`) and Gmail services invoked through Apps Script.
+- **External services**: OpenRouter (OpenAI-compatible chat completions via `~openai/gpt-luna-latest`) and Gmail services invoked through Apps Script.
 
 ## High-Level Flow
 

@@ -10,24 +10,23 @@
 
 Jest runs against a VM sandbox that transpiles `src/` modules in Apps Script load order. Gmail, UrlFetch, MailApp, PropertiesService, and related services are stubbed in `test/support/gas-mocks.ts`.
 
-| Area | Coverage |
-|------|----------|
-| Gmail search | `getSearchStringForLastNDays`, `getPreviousDayEmails` (date window filtering) |
-| OpenRouter | `parseSummaryLine`, `fetchOpenRouterChatCompletion` (429 retry), `summarizeEmails` |
-| HTML / Gmail actions | `formatSummariesAsHTML`, `sendSummaryEmail`, `archiveThreads`, `addLabels`, `getOrCreateLabel` |
-| Orchestration | `summarizeAndSendDailyEmail` happy path and missing API key failure |
+| Area                 | Coverage                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gmail search         | `getSearchWindow` (watermark and first-run window), `saveSearchWatermark`, `prepareEmailBodyForModel`, `getInboxEmailsSince` (window filtering)      |
+| OpenRouter           | `parseSummaryLine`, `fetchOpenRouterChatCompletions` (order, 429-only retry), `summarizeEmails` (batches, failures, resolved model)                  |
+| HTML / Gmail actions | `formatSummariesAsHTML` (failed-email notice), `sendSummaryEmail`, `archiveThreads`, `addLabels`, `getOrCreateLabel`                                 |
+| Orchestration        | `summarizeAndSendDailyEmail` (watermark saved only on full success, summarize failure, rethrow), `dryRunDailySummary` (no side effects, diagnostics) |
 
 ## Gaps
 
 - No end-to-end test against live Gmail or OpenRouter (`npm start` remains the integration path).
 - HTML output is asserted with string checks, not snapshot tests.
-- No dry-run mode that logs archive/label actions without modifying Gmail.
+- The dry run (`dryRunDailySummary`) skips archive and label; it does not list the actions a live run would take.
 
 ## Suggested Enhancements
 
 1. Add snapshot-style tests for HTML digest structure.
-2. Provide a dry-run mode that logs actions without modifying Gmail (archiving, labeling) for safer manual tests.
-3. Add timezone-edge-case coverage for date-window logic (Apps Script runs in `Asia/Manila`).
+2. Add timezone-edge-case coverage for date-window logic (Apps Script runs in `Asia/Manila`).
 
 ## Pre-Deploy Checklist
 
