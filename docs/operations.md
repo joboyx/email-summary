@@ -2,7 +2,7 @@
 
 ## Daily Monitoring
 
-- **Digest delivery**: Confirm receipt of `📝 Daily Email Summary for <date>` email. Missing emails may indicate trigger issues or API failures.
+- **Digest delivery**: Confirm receipt of `📝 Daily Email Summary for <date> · <N need you | nothing needs you>` email. Missing emails may indicate trigger issues or API failures.
 - **Logs**: Review Apps Script execution logs via `npm run watch` (stream in terminal) or `npm run watch:open` (browser). Look for `Error in summarizeAndSendDailyEmail` entries or OpenRouter call failures.
 
 ## Troubleshooting Workflow

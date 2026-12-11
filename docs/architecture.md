@@ -34,8 +34,8 @@ Apps Script loads all compiled `.js` files in `dist/` into a shared global names
    - Response parsed into `summary`, `category`, `actionItem` fields.
    - Summaries sorted by category then message date (descending).
 3. **Output**:
-   - HTML digest string containing summary rows and category legend.
-   - Email sent via `MailApp.sendEmail` (subject + HTML body).
+   - HTML digest string: a "needs you" top block with per-category counts, summary rows in `Needs you` and `Everything else` sections, and the category legend.
+   - Email sent via `MailApp.sendEmail` (subject that ends with the number of action items, + HTML body).
    - Label `🤖 EmailSummary/⚠️ ActionRequired` attached when `actionItem` is not `None`.
    - Threads archived afterwards (unless category is in `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE`). Threads with an unknown category are neither labelled nor archived.
 

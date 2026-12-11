@@ -3,11 +3,24 @@
  */
 
 /**
+ * Build the digest subject: `EMAIL_SUBJECT`, then how many summaries need the owner.
+ * The subject starts with `EMAIL_SUBJECT` unchanged, because the inbox search excludes
+ * earlier digests by that text.
+ * @param summaries Summaries shown in the digest.
+ * @returns Subject such as `<EMAIL_SUBJECT> · 2 need you` or `<EMAIL_SUBJECT> · nothing needs you`.
+ */
+function formatDigestSubject(summaries: EmailSummary[]): string {
+  const actionCount = summaries.filter(hasActionItem).length;
+  const answer = actionCount > 0 ? formatNeedsYouText(actionCount) : 'nothing needs you';
+  return `${EMAIL_SUBJECT} · ${answer}`;
+}
+
+/**
  * Send the formatted digest to the configured recipient when sending is enabled.
  * @param formattedSummary HTML body produced by `formatSummariesAsHTML`.
- * @param subject Mail subject; the dry run passes a prefixed subject.
+ * @param subject Mail subject from `formatDigestSubject`; the dry run adds its prefix.
  */
-function sendSummaryEmail(formattedSummary: string, subject: string = EMAIL_SUBJECT): void {
+function sendSummaryEmail(formattedSummary: string, subject: string): void {
   if (!EMAIL_SEND_ENABLED) {
     return;
   }
@@ -28,6 +41,16 @@ function sendSummaryEmail(formattedSummary: string, subject: string = EMAIL_SUBJ
  */
 function isKnownCategory(category: string): boolean {
   return EMAIL_CATEGORIES.some((known) => known.name === category);
+}
+
+/**
+ * Tell whether a summary has an action item for the owner.
+ * The model writes `None` (any case) when there is no action item.
+ * @param summary Summary parsed from the model answer.
+ * @returns True when the action item is not empty and not `none`.
+ */
+function hasActionItem(summary: EmailSummary): boolean {
+  return Boolean(summary.actionItem) && summary.actionItem.toLowerCase() !== 'none';
 }
 
 /**
@@ -65,8 +88,7 @@ function addLabels(emails: EmailSummary[]): void {
 
   for (const email of emails) {
     const thread = GmailApp.getThreadById(email.threadId);
-    const hasActionItem = email.actionItem && email.actionItem.toLowerCase() !== 'none';
-    if (hasActionItem) {
+    if (hasActionItem(email)) {
       thread.addLabel(getOrCreateLabel(EMAIL_LABEL_ACTION_REQUIRED));
       console.log(`Added label: ${EMAIL_LABEL_ACTION_REQUIRED} to email: ${explainEmail(email)}`);
     }

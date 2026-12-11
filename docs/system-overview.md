@@ -29,7 +29,7 @@ This Google Apps Script project assembles a daily digest of recent Gmail message
 
 ## Key User-Facing Output
 
-- Daily digest email titled `📝 Daily Email Summary for <YYYY-MM-DD>`.
+- Daily digest email titled `📝 Daily Email Summary for <YYYY-MM-DD> · 2 need you` (or `· 1 needs you`, `· nothing needs you`). It opens with the action items, or a green all-clear line, then lists `Needs you` and `Everything else`.
 - Gmail label hierarchy rooted at `🤖 EmailSummary` (action items are tagged with `⚠️ ActionRequired`).
 
 ## Dependencies at a Glance

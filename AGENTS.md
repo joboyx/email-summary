@@ -31,8 +31,8 @@ This is a Google Apps Script that automatically summarizes daily emails using Op
 | `config.ts`        | Side-effect flags, search limits, categories, OpenRouter constants  |
 | `gmail-search.ts`  | Gmail search string builder and message retrieval                   |
 | `openrouter.ts`    | OpenRouter API client and summarization prompt/parse logic          |
-| `html-format.ts`   | Digest HTML builder and category legend                             |
-| `gmail-actions.ts` | Send digest, archive threads, labels, label cache                   |
+| `html-format.ts`   | Digest HTML: needs-you top block, counts line, sections, legend     |
+| `gmail-actions.ts` | Digest subject, send digest, archive threads, labels, label cache   |
 | `heartbeat.ts`     | Optional run heartbeat pings to an outside monitoring service       |
 | `main.ts`          | Entry points: `summarizeAndSendDailyEmail`, `dryRunDailySummary`    |
 | `appsscript.json`  | Manifest (timezone, scopes, runtime); copied to `dist/` on build    |
@@ -43,8 +43,8 @@ Apps Script loads all compiled `.js` files in `dist/` into a shared global names
 
 1. **Email Retrieval**: Searches inbox for emails since the start of the last fully successful run (Script Property `EMAIL_SEARCH_WATERMARK`; with none stored, since 00:00 `EMAIL_SEARCH_PREVIOUS_DAYS` days ago)
 2. **AI Summarization**: OpenRouter generates category, summary, and action item per email; requests go out in parallel batches of `OPENROUTER_BATCH_SIZE`
-3. **Summary Generation**: Creates HTML-formatted email with categorized summaries
-4. **Email Delivery**: Sends summary email to user
+3. **Summary Generation**: Creates the HTML digest: a top block that answers "does anything need me today?" (yellow `⚠️ N need you` list of action items, or green `✅ Nothing needs you today`), a per-category counts line, then the summaries in `Needs you (N)` and `Everything else (M)` sections
+4. **Email Delivery**: Sends the digest to the user with subject `EMAIL_SUBJECT` + ` · N need you` / ` · 1 needs you` / ` · nothing needs you` (`formatDigestSubject`). The subject must keep starting with `EMAIL_SUBJECT`: the inbox search excludes earlier digests by that text. `hasActionItem` is the one "has an action item" test for the digest, the subject and the label
 5. **Post-processing**: Adds labels, then archives threads, based on rules (label first, so a Gmail error between the two steps cannot leave an archived thread without its label)
 
 ### Configuration Constants
