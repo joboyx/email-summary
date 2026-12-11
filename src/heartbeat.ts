@@ -58,3 +58,27 @@ function sendHeartbeat(baseUrl: string | null, signal: HeartbeatSignal): void {
     console.error(`heartbeat ${signal}: request failed:`, error);
   }
 }
+
+/**
+ * Wrap one run of an entry point in heartbeat signals: start before the work,
+ * success after it returns, fail when it throws.
+ * The error is logged and rethrown unchanged, so Apps Script still marks the run failed.
+ * Without the `HEARTBEAT_URL` script property no ping is sent.
+ * @param entryPoint Entry point name, used in the error log line.
+ * @param work The run itself.
+ * @returns The value that `work` returns.
+ */
+function runWithHeartbeat<T>(entryPoint: string, work: () => T): T {
+  const heartbeatUrl = getHeartbeatUrl();
+  sendHeartbeat(heartbeatUrl, 'start');
+
+  try {
+    const result = work();
+    sendHeartbeat(heartbeatUrl, 'success');
+    return result;
+  } catch (error) {
+    console.error(`Error in ${entryPoint}:`, error);
+    sendHeartbeat(heartbeatUrl, 'fail');
+    throw error;
+  }
+}

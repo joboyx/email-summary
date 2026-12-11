@@ -2,7 +2,7 @@
 
 ## Runtime Flags (`src/config.ts`)
 
-- `EMAIL_SEND_ENABLED` (default `true`): Enables sending the digest email. Set to `false` during testing to dry-run the pipeline.
+- `EMAIL_SEND_ENABLED` (default `true`): Enables sending the digest email. The write flags do not stop a live run from moving `EMAIL_SEARCH_WATERMARK`, so they are not a test mode: test with `dryRunDailySummary` (`npm run dry-run:push`).
 - `EMAIL_ARCHIVE_ENABLED` (default `true`): Determines whether processed threads are archived.
 - `EMAIL_LABEL_ENABLED` (default `true`): Controls whether action-required labels are added.
 - `EMAIL_SEARCH_PREVIOUS_DAYS` (default `1`): Number of days back to include in the Gmail search when no `EMAIL_SEARCH_WATERMARK` is stored (first run).
@@ -17,7 +17,7 @@
 ## Script Properties
 
 - `OPENROUTER_API_KEY`: Required for authenticating to the OpenRouter API. Configure via Apps Script UI (`Project Settings > Script properties`). Remove legacy `OPENAI_API_KEY` after migration.
-- `HEARTBEAT_URL` (optional): Base ping URL of an outside job-monitoring service that uses the "dead man's switch" convention. The daily entry point sends GET `<url>/start`, then GET `<url>` on success or GET `<url>/fail` on failure. The dry run sends nothing. A failed ping is logged and never changes the run.
+- `HEARTBEAT_URL` (optional): Base ping URL of an outside job-monitoring service that uses the "dead man's switch" convention. The daily entry point sends GET `<url>/start`, then GET `<url>` on success or GET `<url>/fail` on failure. The dry run (`dryRunDailySummary`) sends the same pings, so the monitoring service counts a dry run as a run. A failed ping is logged and never changes the run.
 - `EMAIL_SEARCH_WATERMARK`: Written by the script; the start time (ISO 8601) of the last fully successful run, used as the search start. Delete it to fall back to the `EMAIL_SEARCH_PREVIOUS_DAYS` window.
 
 ## Apps Script Project Settings (`src/appsscript.json`)
