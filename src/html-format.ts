@@ -73,9 +73,9 @@ function formatNeedsYouText(count: number): string {
  * The Gmail mobile web view opens the thread with archive, delete and reply, also after the
  * thread was archived (the `Inbox` path still finds it). Desktop Gmail ignores it and shows its
  * start page, so the digest also keeps the thread permalink for desktop.
- * The Gmail iOS app does nothing on a tap of a direct `mail.google.com` link (only a long press
- * opens it), but it opens a `www.google.com/url` link in the browser. The redirect costs one
- * extra tap on Google's "Redirect Notice" page.
+ * The redirected form is the one proven to open from a plain tap in the Gmail iOS app; the direct
+ * `mail.google.com` form was not proven. The redirect costs one extra tap on Google's
+ * "Redirect Notice" page.
  * @param threadId Gmail thread id (hex), as returned by `GmailThread.getId()`.
  * @returns URL such as `https://www.google.com/url?q=https%3A%2F%2Fmail.google.com%2Fmail%2Fmu%2Fmp%2F%23cv%2FInbox%2F<threadId>`.
  */
