@@ -8,6 +8,12 @@
 const EMAIL_SEND_ENABLED = true; // !!! should be `true` by default
 const EMAIL_ARCHIVE_ENABLED = true; // !!! should be `true` by default
 const EMAIL_LABEL_ENABLED = true; // !!! should be `true` by default
+/*
+ * Save the search watermark after a successful live run. Set it to `false` together with
+ * EMAIL_ARCHIVE_ENABLED and EMAIL_LABEL_ENABLED for a read-only live run on Head: the next
+ * scheduled run then still covers the same mail.
+ */
+const EMAIL_WATERMARK_ENABLED = true; // !!! should be `true` by default
 const EMAIL_SEARCH_PREVIOUS_DAYS = 1; // !!! should be `1` by default
 const EMAIL_SEARCH_RESULT_LIMIT: number | undefined = undefined; // !!! should be `undefined` by default for limitless, otherwise set to a number
 

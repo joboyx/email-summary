@@ -88,6 +88,26 @@ describe('summarizeAndSendDailyEmail', () => {
     ]);
   });
 
+  test('with archive, label and watermark off, only sends the digest', () => {
+    let sandboxMocks: GasTestMocks | undefined;
+
+    const result = runInFreshSandbox(
+      (mocks) => {
+        mocks.scriptProperties.OPENROUTER_API_KEY = 'test-api-key';
+        seedOneEmail(mocks, ACTION_REPLY);
+        sandboxMocks = mocks;
+      },
+      (api) => api.summarizeAndSendDailyEmail(),
+      { EMAIL_ARCHIVE_ENABLED: false, EMAIL_LABEL_ENABLED: false, EMAIL_WATERMARK_ENABLED: false },
+    );
+
+    expect(result).toEqual({ success: true, message: 'Email summary processed successfully' });
+    expect(sandboxMocks?.sentEmails).toHaveLength(1);
+    expect(sandboxMocks?.archivedThreadIds).toEqual([]);
+    expect(sandboxMocks?.labelAssignments).toEqual([]);
+    expect(sandboxMocks?.scriptPropertyWrites).toEqual([]);
+  });
+
   test('searches from the stored watermark', () => {
     globalThis.gasTestMocks.scriptProperties.EMAIL_SEARCH_WATERMARK = WATERMARK;
     createMockThread(globalThis.gasTestMocks, {

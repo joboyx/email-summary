@@ -26,10 +26,17 @@ function getSearchWindow(): SearchWindow {
 }
 
 /**
- * Store a run start time as the search watermark for the next run.
+ * Store a run start time as the search watermark for the next run, when saving is enabled.
  * @param runStart Start time of a fully successful run.
  */
 function saveSearchWatermark(runStart: Date): void {
+  if (!EMAIL_WATERMARK_ENABLED) {
+    console.log(
+      `watermark not saved (EMAIL_WATERMARK_ENABLED is false): ${runStart.toISOString()}`,
+    );
+    return;
+  }
+
   PropertiesService.getScriptProperties().setProperty(
     EMAIL_SEARCH_WATERMARK_PROPERTY,
     runStart.toISOString(),
