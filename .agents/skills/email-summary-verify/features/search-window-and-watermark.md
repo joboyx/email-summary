@@ -30,6 +30,6 @@ Preconditions:
 
 ## Gotchas
 
-- The write flags do not keep the watermark. A live run with `EMAIL_SEND_ENABLED`, `EMAIL_ARCHIVE_ENABLED` or `EMAIL_LABEL_ENABLED` off still saves it, and the next real run skips that mail.
+- Only `EMAIL_WATERMARK_ENABLED` keeps the watermark. A live run with only `EMAIL_SEND_ENABLED`, `EMAIL_ARCHIVE_ENABLED` or `EMAIL_LABEL_ENABLED` off still saves it, and the next real run skips that mail. `npm run start:readonly` turns all three write flags off.
 - The search is `in:inbox`: mail the owner already archived by hand is not in the digest.
 - Do not delete or edit `EMAIL_SEARCH_WATERMARK` to test the first-run window. That changes what the next scheduled run covers.

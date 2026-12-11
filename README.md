@@ -130,17 +130,18 @@ The TypeScript source is in `src/`. `npm run build` compiles it to `dist/`, and 
 
 ## Usage
 
-| Command                | Effect                                                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `npm start`            | Build, then run `summarizeAndSendDailyEmail` once on the pushed Apps Script code                                  |
-| `npm run start:push`   | Build, push to Apps Script HEAD, then run `summarizeAndSendDailyEmail` once                                       |
-| `npm run dry-run`      | Build, then run `dryRunDailySummary` once on the pushed Apps Script HEAD code                                     |
-| `npm run dry-run:push` | Build, push to Apps Script HEAD, then run `dryRunDailySummary` once; the daily trigger keeps its deployed version |
-| `npm test`             | Local verification: lint with zero warnings, type coverage, Jest tests and the build                              |
-| `npm run watch`        | Watch the logs in the terminal                                                                                    |
-| `npm run watch:open`   | Open the logs in a browser                                                                                        |
+| Command                  | Effect                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `npm start`              | Build, then run `summarizeAndSendDailyEmail` once on the pushed Apps Script code                                  |
+| `npm run start:push`     | Build, push to Apps Script HEAD, then run `summarizeAndSendDailyEmail` once                                       |
+| `npm run start:readonly` | Read-only build (archive, label and watermark off), push to HEAD, then run `summarizeAndSendDailyEmail` once      |
+| `npm run dry-run`        | Build, then run `dryRunDailySummary` once on the pushed Apps Script HEAD code                                     |
+| `npm run dry-run:push`   | Build, push to Apps Script HEAD, then run `dryRunDailySummary` once; the daily trigger keeps its deployed version |
+| `npm test`               | Local verification: lint with zero warnings, type coverage, Jest tests and the build                              |
+| `npm run watch`          | Watch the logs in the terminal                                                                                    |
+| `npm run watch:open`     | Open the logs in a browser                                                                                        |
 
-`npm start` and `npm run start:push` are real runs: they archive, label and move the search start. To test against your real mailbox without changes, use the dry run. To verify a change end to end, use the [email-summary-verify](.agents/skills/email-summary-verify/SKILL.md) skill.
+`npm start` and `npm run start:push` are real runs: they archive, label and move the search start. To test against your real mailbox without changes, use `npm run start:readonly` (the real daily run; it sends the digest and changes nothing else) or the dry run. To verify a change end to end, use the [email-summary-verify](.agents/skills/email-summary-verify/SKILL.md) skill.
 
 ## Configuration
 
@@ -151,6 +152,7 @@ Settings at the top of `src/config.ts`:
 | `EMAIL_SEND_ENABLED`                   | `true`                    | Send the digest email                                  |
 | `EMAIL_ARCHIVE_ENABLED`                | `true`                    | Archive the summarized threads                         |
 | `EMAIL_LABEL_ENABLED`                  | `true`                    | Label threads that have an action item                 |
+| `EMAIL_WATERMARK_ENABLED`              | `true`                    | Save the search start for the next run                 |
 | `EMAIL_SEARCH_PREVIOUS_DAYS`           | `1`                       | Days to look back when no successful run is stored yet |
 | `EMAIL_SEARCH_RESULT_LIMIT`            | `undefined`               | Maximum number of threads; `undefined` means no limit  |
 | `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` | `['personal']`            | Categories that stay in the inbox                      |

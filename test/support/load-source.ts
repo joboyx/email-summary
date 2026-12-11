@@ -41,9 +41,15 @@ export function setSandboxValue(name: string, value: unknown): void {
   });
 }
 
+/**
+ * Load the sources into a new sandbox with its own mocks and run `fn` against it.
+ * `configFlags` replaces the value of a top-level `const` flag in `config.ts`
+ * (for example `{ EMAIL_ARCHIVE_ENABLED: false }`): a `const` cannot be changed after load.
+ */
 export function runInFreshSandbox<T>(
   customize: (mocks: GasTestMocks) => void,
   fn: (api: GasTestGlobals) => T,
+  configFlags: Record<string, boolean> = {},
 ): T {
   const mocks = createGasTestMocks();
   customize(mocks);
@@ -54,7 +60,16 @@ export function runInFreshSandbox<T>(
 
   for (const file of SOURCE_ORDER) {
     const filePath = path.join(process.cwd(), 'src', file);
-    const source = fs.readFileSync(filePath, 'utf8');
+    let source = fs.readFileSync(filePath, 'utf8');
+    for (const [name, value] of Object.entries(configFlags)) {
+      const pattern = new RegExp(`^const ${name} = (true|false);`, 'm');
+      if (file === 'config.ts') {
+        if (!pattern.test(source)) {
+          throw new Error(`config flag not found in config.ts: ${name}`);
+        }
+        source = source.replace(pattern, `const ${name} = ${value};`);
+      }
+    }
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: {
         target: ts.ScriptTarget.ES2019,

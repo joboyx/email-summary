@@ -54,12 +54,13 @@ Key configuration variables at the top of `src/config.ts`:
 - `EMAIL_SEND_ENABLED`: Controls email sending
 - `EMAIL_ARCHIVE_ENABLED`: Controls automatic archiving
 - `EMAIL_LABEL_ENABLED`: Controls label management
+- `EMAIL_WATERMARK_ENABLED`: Controls whether a successful live run saves the search watermark
 - `EMAIL_SEARCH_PREVIOUS_DAYS`: Days to look back when no search watermark is stored (first run)
 - `EMAIL_SEARCH_RESULT_LIMIT`: Limit number of emails processed
 
 `dryRunDailySummary` runs search and summarize, sends the digest only to the owner with a `🧪 DRY RUN · ` subject and a diagnostics block, and never archives, labels, or moves the watermark. It sends the same heartbeat pings as the daily run.
 
-The write flags above do **not** stop the watermark from moving: a live run with the flags off still saves the watermark, so the next real run skips that mail. To test against the real mailbox, use the dry run (`npm run dry-run:push`), never the live entry point with the flags off.
+**Read-only live run:** `npm run start:readonly` builds with `EMAIL_ARCHIVE_ENABLED`, `EMAIL_LABEL_ENABLED` and `EMAIL_WATERMARK_ENABLED` set to `false` in `dist/config.js` only, pushes to Head and runs the real entry point `summarizeAndSendDailyEmail`. It sends the real digest and the heartbeat pings and changes nothing else in the mailbox, so the next scheduled run still covers the same mail. Use it to test the live path now instead of waiting for the scheduled run. `npm run deploy` rebuilds with the committed flags first, so a read-only build cannot reach the schedule. Never commit the flags as `false`.
 
 ## Development Commands
 
@@ -90,6 +91,9 @@ npm start
 
 # Push local changes to Apps Script HEAD, then run summarizeAndSendDailyEmail once
 npm run start:push
+
+# Read-only live run: build with archive, label and watermark off, push to HEAD, run summarizeAndSendDailyEmail once (sends the digest only)
+npm run start:readonly
 
 # Run dryRunDailySummary once on the code already on Apps Script HEAD (no archive, label or watermark change)
 npm run dry-run
@@ -224,7 +228,7 @@ One-time UI setup in Apps Script → Triggers, bound to `meta.activeDeploymentVe
 
 ### Debugging
 
-- The debug flags do not make a live run side-effect free: the watermark still moves. Test with the dry run instead
+- A live run is side-effect free (except the digest and the heartbeat) only with archive, label and watermark all off: use `npm run start:readonly`, not a hand edit of `src/config.ts`
 - Use `console.log` statements throughout for debugging
 - Gmail search strings are logged for verification
 

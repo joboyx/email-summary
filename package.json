@@ -25,7 +25,8 @@
     "watch:open": "clasp logs --open",
     "deploy": "npm run test && node scripts/clasp-deployment.mjs deploy",
     "deployments:list": "clasp deployments",
-    "deployments:cleanup": "node scripts/clasp-deployment.mjs cleanup"
+    "deployments:cleanup": "node scripts/clasp-deployment.mjs cleanup",
+    "start:readonly": "node scripts/build.mjs --readonly && clasp push --force && clasp run summarizeAndSendDailyEmail"
   },
   "meta": {
     "_activeDeploymentVersion": "Apps Script deployment version (@N). UI trigger binds to this; auto-updated by npm run deploy.",
