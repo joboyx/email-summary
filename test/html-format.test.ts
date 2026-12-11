@@ -24,7 +24,9 @@ describe('formatSummariesAsHTML', () => {
     expect(html).toContain('<strong>Subject:</strong> Project update');
     expect(html).toContain("<span style='font-size: 18px;'>⚠️</span> Review deck");
     expect(visibleText(html)).toContain('Original email: 📱 Phone → · 💻 Desktop →');
-    expect(html).toContain('href="https://mail.google.com/mail/mu/mp/#cv/Inbox/thread-1"');
+    expect(html).toContain(
+      'href="https://www.google.com/url?q=https%3A%2F%2Fmail.google.com%2Fmail%2Fmu%2Fmp%2F%23cv%2FInbox%2Fthread-1"',
+    );
     expect(html).toContain('href="https://mail.example/thread-1"');
     expect(html).toContain('marketing - Promotional content');
     expect(html).not.toContain('could not be summarized');
@@ -113,7 +115,7 @@ describe('digest top block and sections', () => {
     );
     expect(html).toContain("<div style='background: #fff3cd; padding: 12px; border-radius: 4px;'>");
     expect(html).toContain(
-      `<a href="https://mail.google.com/mail/mu/mp/#cv/Inbox/thread-2" style='color: #0066cc; text-decoration: none; white-space: nowrap;'>📱 Phone →</a>`,
+      `<a href="https://www.google.com/url?q=https%3A%2F%2Fmail.google.com%2Fmail%2Fmu%2Fmp%2F%23cv%2FInbox%2Fthread-2" style='color: #0066cc; text-decoration: none; white-space: nowrap;'>📱 Phone →</a>`,
     );
     expect(html).toContain(
       `<a href="https://mail.example/thread-2" style='color: #0066cc; text-decoration: none; white-space: nowrap;'>💻 Desktop →</a>`,

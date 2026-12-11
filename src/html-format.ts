@@ -69,15 +69,19 @@ function formatNeedsYouText(count: number): string {
 }
 
 /**
- * Build the Gmail mobile web link to a thread.
- * On a phone it opens the thread with archive, delete and reply, also after the thread was
- * archived (the `Inbox` path still finds it). Desktop Gmail ignores this link and shows its
+ * Build the phone link to a thread: the Gmail mobile web view, behind Google's redirect.
+ * The Gmail mobile web view opens the thread with archive, delete and reply, also after the
+ * thread was archived (the `Inbox` path still finds it). Desktop Gmail ignores it and shows its
  * start page, so the digest also keeps the thread permalink for desktop.
+ * The Gmail iOS app does nothing on a tap of a direct `mail.google.com` link (only a long press
+ * opens it), but it opens a `www.google.com/url` link in the browser. The redirect costs one
+ * extra tap on Google's "Redirect Notice" page.
  * @param threadId Gmail thread id (hex), as returned by `GmailThread.getId()`.
- * @returns URL such as `https://mail.google.com/mail/mu/mp/#cv/Inbox/<threadId>`.
+ * @returns URL such as `https://www.google.com/url?q=https%3A%2F%2Fmail.google.com%2Fmail%2Fmu%2Fmp%2F%23cv%2FInbox%2F<threadId>`.
  */
 function formatPhoneThreadLink(threadId: string): string {
-  return `https://mail.google.com/mail/mu/mp/#cv/Inbox/${threadId}`;
+  const mobileWebLink = `https://mail.google.com/mail/mu/mp/#cv/Inbox/${threadId}`;
+  return `https://www.google.com/url?q=${encodeURIComponent(mobileWebLink)}`;
 }
 
 /**
