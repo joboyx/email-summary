@@ -5,12 +5,16 @@ import { gas, runInFreshSandbox } from './support/load-source';
 const RUN_TIME = '2026-05-21T12:00:00.000Z';
 const WATERMARK = '2026-05-20T22:00:00.000Z';
 const WATERMARK_EPOCH = 1779314400;
+const SEARCH_STRING = `in:inbox after:${WATERMARK_EPOCH} -subject:"📝 Daily Email Summary" -from:noreply-apps-scripts-notifications@google.com`;
 const ACTION_REPLY = 'category: jobs\nsummary: 💼 Interview confirmation\nactionItem: Reply today';
+// A 4xx answer is not retried, so one queued reply fails one email.
 const FAILED_REPLY = {
-  status: 500,
-  body: JSON.stringify({ error: { code: 500, message: 'upstream down' } }),
+  status: 400,
+  body: JSON.stringify({ error: { code: 400, message: 'bad request' } }),
 };
 const ACTION_LABEL = '🤖 EmailSummary/⚠️ ActionRequired';
+const HEARTBEAT_URL = 'https://monitor.example/ping/run-check';
+const HEARTBEAT_OK = { status: 200, body: 'OK' };
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -43,8 +47,28 @@ function seedTwoThreadsWithMiddleFailure(): void {
   );
 }
 
+/**
+ * One thread with one message whose model reply is the given content.
+ */
+function seedOneEmail(mocks: GasTestMocks, reply: string): void {
+  createMockThread(mocks, {
+    id: 'thread-1',
+    messages: [{ id: 'message-1', date: new Date('2026-05-20T15:00:00.000Z'), subject: 'Lunch' }],
+  });
+  mocks.urlFetchResponses.push(openRouterReply(reply));
+}
+
+/**
+ * URLs of the heartbeat requests, in send order.
+ */
+function heartbeatUrls(mocks: GasTestMocks = globalThis.gasTestMocks): string[] {
+  return mocks.urlFetchCalls
+    .filter((call) => call.url.startsWith(HEARTBEAT_URL))
+    .map((call) => call.url);
+}
+
 describe('summarizeAndSendDailyEmail', () => {
-  test('sends, archives, labels, then saves the run start as the watermark', () => {
+  test('sends, labels, archives, then saves the run start as the watermark', () => {
     createMockThread(globalThis.gasTestMocks, {
       id: 'thread-1',
       messages: [{ id: 'message-1', date: new Date('2026-05-20T15:00:00.000Z') }],
@@ -77,9 +101,7 @@ describe('summarizeAndSendDailyEmail', () => {
 
     gas().summarizeAndSendDailyEmail();
 
-    expect(globalThis.gasTestMocks.gmailSearchQueries).toEqual([
-      `in:inbox after:${WATERMARK_EPOCH} -subject:"📝 Daily Email Summary"`,
-    ]);
+    expect(globalThis.gasTestMocks.gmailSearchQueries).toEqual([SEARCH_STRING]);
     expect(globalThis.gasTestMocks.urlFetchCalls).toHaveLength(1);
     expect(globalThis.gasTestMocks.scriptPropertyWrites).toEqual([
       { key: 'EMAIL_SEARCH_WATERMARK', value: RUN_TIME },
@@ -129,6 +151,170 @@ describe('summarizeAndSendDailyEmail', () => {
       expect.stringContaining('Error in summarizeAndSendDailyEmail:'),
     );
   });
+
+  test('labels a thread before it archives it, so an archive error leaves the label in place', () => {
+    let sandboxMocks: GasTestMocks | undefined;
+
+    runInFreshSandbox(
+      (mocks) => {
+        seedOneEmail(mocks, ACTION_REPLY);
+        sandboxMocks = mocks;
+      },
+      (api) => {
+        const gmail = (api as unknown as { GmailApp: { moveThreadToArchive: () => void } })
+          .GmailApp;
+        gmail.moveThreadToArchive = () => {
+          throw new Error('Gmail service unavailable');
+        };
+
+        expect(() => api.summarizeAndSendDailyEmail()).toThrow('Gmail service unavailable');
+      },
+    );
+
+    expect(sandboxMocks?.labelAssignments).toEqual([
+      { threadId: 'thread-1', labelName: ACTION_LABEL },
+    ]);
+    expect(sandboxMocks?.scriptPropertyWrites).toEqual([]);
+  });
+
+  test('keeps a personal email in the inbox when the model writes the category in another case', () => {
+    seedOneEmail(
+      globalThis.gasTestMocks,
+      'Category: Personal\nsummary: 👥 Lunch on Saturday\nactionItem: None',
+    );
+
+    gas().summarizeAndSendDailyEmail();
+
+    expect(globalThis.gasTestMocks.archivedThreadIds).toEqual([]);
+  });
+
+  test('shows an unknown category in the digest but does not archive or label its thread', () => {
+    seedOneEmail(
+      globalThis.gasTestMocks,
+      'category: personal.\nsummary: 👥 Lunch on Saturday\nactionItem: Reply today',
+    );
+
+    const result = gas().summarizeAndSendDailyEmail();
+
+    expect(result.success).toBe(true);
+    expect(globalThis.gasTestMocks.sentEmails[0].htmlBody).toContain('👥 Lunch on Saturday');
+    expect(globalThis.gasTestMocks.archivedThreadIds).toEqual([]);
+    expect(globalThis.gasTestMocks.labelAssignments).toEqual([]);
+    expect(globalThis.gasTestMocks.consoleWarnings).toEqual([
+      expect.stringContaining('Unknown category, not archived or labelled: threadId[thread-1]'),
+    ]);
+  });
+});
+
+describe('run heartbeat', () => {
+  test('pings start, then success, as plain GET requests', () => {
+    globalThis.gasTestMocks.scriptProperties.HEARTBEAT_URL = HEARTBEAT_URL;
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+    seedOneEmail(globalThis.gasTestMocks, ACTION_REPLY);
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+
+    gas().summarizeAndSendDailyEmail();
+
+    const calls = globalThis.gasTestMocks.urlFetchCalls;
+    expect(calls.map((call) => call.url)).toEqual([
+      `${HEARTBEAT_URL}/start`,
+      'https://openrouter.ai/api/v1/chat/completions',
+      HEARTBEAT_URL,
+    ]);
+    // No body and no query string: the run's error text must not leave the mailbox.
+    expect(calls[0].options).toEqual({ method: 'get', muteHttpExceptions: true });
+    expect(calls[2].options).toEqual({ method: 'get', muteHttpExceptions: true });
+  });
+
+  test('does not double the slash when the stored URL ends with one', () => {
+    globalThis.gasTestMocks.scriptProperties.HEARTBEAT_URL = `${HEARTBEAT_URL}/`;
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+    seedOneEmail(globalThis.gasTestMocks, ACTION_REPLY);
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+
+    gas().summarizeAndSendDailyEmail();
+
+    expect(heartbeatUrls()).toEqual([`${HEARTBEAT_URL}/start`, HEARTBEAT_URL]);
+  });
+
+  test('pings fail when some emails could not be summarized, and still throws', () => {
+    globalThis.gasTestMocks.scriptProperties.HEARTBEAT_URL = HEARTBEAT_URL;
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+    seedTwoThreadsWithMiddleFailure();
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+
+    expect(() => gas().summarizeAndSendDailyEmail()).toThrow(
+      /1 email\(s\) could not be summarized/,
+    );
+
+    expect(heartbeatUrls()).toEqual([`${HEARTBEAT_URL}/start`, `${HEARTBEAT_URL}/fail`]);
+  });
+
+  test('pings fail when the run throws, and rethrows the original error', () => {
+    let sandboxMocks: GasTestMocks | undefined;
+
+    runInFreshSandbox(
+      (mocks) => {
+        mocks.scriptProperties.OPENROUTER_API_KEY = null;
+        mocks.scriptProperties.HEARTBEAT_URL = HEARTBEAT_URL;
+        mocks.urlFetchResponses.push(HEARTBEAT_OK, HEARTBEAT_OK);
+        sandboxMocks = mocks;
+      },
+      (api) => {
+        expect(() => api.summarizeAndSendDailyEmail()).toThrow(
+          'OPENROUTER_API_KEY script property is not set',
+        );
+      },
+    );
+
+    expect(heartbeatUrls(sandboxMocks)).toEqual([
+      `${HEARTBEAT_URL}/start`,
+      `${HEARTBEAT_URL}/fail`,
+    ]);
+  });
+
+  test('sends no heartbeat and logs one line when the URL is not set', () => {
+    seedOneEmail(globalThis.gasTestMocks, ACTION_REPLY);
+
+    const result = gas().summarizeAndSendDailyEmail();
+
+    expect(result.success).toBe(true);
+    expect(globalThis.gasTestMocks.urlFetchCalls.map((call) => call.url)).toEqual([
+      'https://openrouter.ai/api/v1/chat/completions',
+    ]);
+    expect(
+      globalThis.gasTestMocks.consoleLogs.filter((line) => line.startsWith('heartbeat')),
+    ).toEqual(['heartbeat: off (script property HEARTBEAT_URL is not set)']);
+  });
+
+  test('a heartbeat that answers with an error or throws does not change the run', () => {
+    globalThis.gasTestMocks.scriptProperties.HEARTBEAT_URL = HEARTBEAT_URL;
+    // No emails: the start ping gets HTTP 503, and the success ping finds no queued response and throws.
+    globalThis.gasTestMocks.urlFetchResponses.push({ status: 503, body: 'unavailable' });
+
+    const result = gas().summarizeAndSendDailyEmail();
+
+    expect(result).toEqual({ success: true, message: 'Email summary processed successfully' });
+    expect(globalThis.gasTestMocks.sentEmails).toHaveLength(1);
+    expect(globalThis.gasTestMocks.scriptPropertyWrites).toEqual([
+      { key: 'EMAIL_SEARCH_WATERMARK', value: RUN_TIME },
+    ]);
+    expect(heartbeatUrls()).toEqual([`${HEARTBEAT_URL}/start`, HEARTBEAT_URL]);
+    expect(globalThis.gasTestMocks.consoleErrors).toEqual([
+      'heartbeat start: HTTP 503',
+      expect.stringContaining('heartbeat success: request failed:'),
+    ]);
+  });
+
+  test('the dry run sends no heartbeat', () => {
+    globalThis.gasTestMocks.scriptProperties.HEARTBEAT_URL = HEARTBEAT_URL;
+    seedOneEmail(globalThis.gasTestMocks, ACTION_REPLY);
+
+    gas().dryRunDailySummary();
+
+    expect(heartbeatUrls()).toEqual([]);
+    expect(globalThis.gasTestMocks.sentEmails).toHaveLength(1);
+  });
 });
 
 describe('dryRunDailySummary', () => {
@@ -149,9 +335,7 @@ describe('dryRunDailySummary', () => {
 
     const html = sentEmails[0].htmlBody ?? '';
     expect(html).toContain('1 email(s) could not be summarized — they stay in your inbox');
-    expect(html).toContain(
-      `<div>Search string: in:inbox after:${WATERMARK_EPOCH} -subject:"📝 Daily Email Summary"</div>`,
-    );
+    expect(html).toContain(`<div>Search string: ${SEARCH_STRING}</div>`);
     expect(html).toContain(
       `<div>Watermark used: ${WATERMARK} (epoch ${WATERMARK_EPOCH}, stored watermark)</div>`,
     );

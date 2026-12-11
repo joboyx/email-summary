@@ -22,7 +22,18 @@ function sendSummaryEmail(formattedSummary: string, subject: string = EMAIL_SUBJ
 }
 
 /**
+ * Tell whether a category is one of the category names in `EMAIL_CATEGORIES`.
+ * @param category Category parsed from the model answer.
+ * @returns True for a known category name.
+ */
+function isKnownCategory(category: string): boolean {
+  return EMAIL_CATEGORIES.some((known) => known.name === category);
+}
+
+/**
  * Move summarized threads to archive when archiving is enabled and category allows it.
+ * The caller passes only summaries with a known category; a category in
+ * `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` is not archived.
  * @param emails Summaries whose threads may be archived.
  */
 function archiveThreads(emails: EmailSummary[]): void {

@@ -67,10 +67,11 @@ describe('prepareEmailBodyForModel', () => {
 });
 
 describe('getInboxEmailsSince', () => {
-  test('searches the inbox after the window start in epoch seconds, without earlier digests', () => {
+  test('searches the inbox after the window start in epoch seconds, without earlier digests or Apps Script failure notices', () => {
     const result = gas().getInboxEmailsSince(new Date('2026-05-20T22:00:00.000Z'));
 
-    const expected = 'in:inbox after:1779314400 -subject:"📝 Daily Email Summary"';
+    const expected =
+      'in:inbox after:1779314400 -subject:"📝 Daily Email Summary" -from:noreply-apps-scripts-notifications@google.com';
     expect(globalThis.gasTestMocks.gmailSearchQueries).toEqual([expected]);
     expect(result.searchString).toBe(expected);
     expect(globalThis.gasTestMocks.consoleLogs).toContain(`searchString:  ${expected}`);

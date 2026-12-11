@@ -33,6 +33,7 @@ This is a Google Apps Script that automatically summarizes daily emails using Op
 | `openrouter.ts`    | OpenRouter API client and summarization prompt/parse logic          |
 | `html-format.ts`   | Digest HTML builder and category legend                             |
 | `gmail-actions.ts` | Send digest, archive threads, labels, label cache                   |
+| `heartbeat.ts`     | Optional run heartbeat pings to an outside monitoring service       |
 | `main.ts`          | Entry points: `summarizeAndSendDailyEmail`, `dryRunDailySummary`    |
 | `appsscript.json`  | Manifest (timezone, scopes, runtime); copied to `dist/` on build    |
 
@@ -44,7 +45,7 @@ Apps Script loads all compiled `.js` files in `dist/` into a shared global names
 2. **AI Summarization**: OpenRouter generates category, summary, and action item per email; requests go out in parallel batches of `OPENROUTER_BATCH_SIZE`
 3. **Summary Generation**: Creates HTML-formatted email with categorized summaries
 4. **Email Delivery**: Sends summary email to user
-5. **Post-processing**: Archives threads and adds labels based on rules
+5. **Post-processing**: Adds labels, then archives threads, based on rules (label first, so a Gmail error between the two steps cannot leave an archived thread without its label)
 
 ### Configuration Constants
 
@@ -133,6 +134,7 @@ Set in Google Apps Script > Settings > Script properties:
 
 - `OPENROUTER_API_KEY`: Your OpenRouter API key
 - `EMAIL_SEARCH_WATERMARK`: Written by the script after each fully successful run (start time, ISO 8601); delete it to fall back to the first-run window
+- `HEARTBEAT_URL` (optional): Base ping URL of a job-monitoring service that follows the common "dead man's switch" convention (`<url>/start`, `<url>` on success, `<url>/fail`), such as healthchecks.io or a compatible service. Not set means no heartbeat
 
 ## Email Categories System
 
@@ -152,7 +154,7 @@ The script uses a predefined categorization system with emojis:
 
 ### Search and Processing
 
-- Searches inbox for recent emails (excludes previous summaries)
+- Searches inbox for recent emails (excludes previous summaries and the Apps Script failure notices, `EMAIL_SEARCH_EXCLUDED_SENDER`)
 - Processes email content (quoted reply text removed, then truncated to `EMAIL_MAX_CONTENT_LENGTH`)
 - Extracts thread and message IDs for operations
 
@@ -166,6 +168,7 @@ The script uses a predefined categorization system with emojis:
 
 - Automatically archives processed emails (except personal category)
 - Configurable categories to skip archiving via `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE`
+- The model category is trimmed and lower-cased when parsed; a thread is archived or labelled only when its category is a name in `EMAIL_CATEGORIES`. A thread with an unknown category stays in the inbox without a label, still shows in the digest, and gets one `console.warn` line
 
 ## OpenRouter Integration
 
@@ -182,7 +185,8 @@ The script sends structured prompts to OpenRouter with:
 
 - Parses AI response for category, summary, and action items
 - Validates emoji usage in summaries
-- Retries only rate-limited (HTTP 429) requests; logs per-batch time and the resolved model id once per run
+- Field prefixes (`category:`, `summary:`, `actionItem:`) match after leading whitespace and without regard to case
+- Retries only rate-limited (HTTP 429) and server-error (HTTP 5xx) requests, up to `OPENROUTER_MAX_RETRIES` attempts; other 4xx answers are not retried. Logs per-batch time and the resolved model id once per run
 
 ## Automation Setup
 
@@ -216,7 +220,8 @@ One-time UI setup in Apps Script → Triggers, bound to `meta.activeDeploymentVe
 
 - `summarizeAndSendDailyEmail` logs and rethrows every error, so Apps Script marks the run failed and emails the owner
 - A failed email does not stop the run: the digest is sent with a "N email(s) could not be summarized" line, its thread is not archived or labelled, then the run throws
-- The watermark moves only after a run with send, archive, and label done and zero failed emails, so the next run covers a failed run's period
+- The watermark moves only after a run with send, label, and archive done and zero failed emails, so the next run covers a failed run's period
+- Run heartbeat (`src/heartbeat.ts`, only `summarizeAndSendDailyEmail`): with `HEARTBEAT_URL` set, the run sends a GET to `<url>/start` before the work, `<url>` after a fully successful run, and `<url>/fail` when it throws; the monitoring service alerts when the run fails or never starts. Without the property it logs one "heartbeat: off" line. Pings send no body or query string (error text can hold email subjects). A failed ping or a non-2xx answer is logged with `console.error` and never changes the run. The dry run sends no heartbeat
 
 ### Performance Considerations
 
