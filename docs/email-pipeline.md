@@ -32,10 +32,11 @@
 ## 4. Digest Assembly (`formatSummariesAsHTML`)
 
 - A summary has an action item when `actionItem` is defined and not `none` (case-insensitive); `hasActionItem` is the one test for the digest, the subject and the label.
-- Top block: with action items, a yellow block `⚠️ N need you` (`1 needs you`) with one line per action item (action in bold, sender, `Open →` permalink); without, a green `✅ Nothing needs you today` line.
+- Top block: with action items, a yellow block `⚠️ N need you` (`1 needs you`) with one line per action item (action in bold, sender, then the two thread links `📱 Phone →` and `💻 Desktop →`); without, a green `✅ Nothing needs you today` line.
 - Counts line under the top block: `8 emails handled: 4 notifications · 3 transactions · 1 marketing` (highest count first, ties in `EMAIL_CATEGORIES` order, unknown categories last under their own text; `0 emails handled` when empty).
 - Shows "N email(s) could not be summarized — they stay in your inbox" under the top block when N > 0.
-- Lists summaries in two HTML tables: `Needs you (N)`, then `Everything else (M)`, each in incoming order; a section with no summaries is left out. Each row has summary, subject, sender, category, permalink, and the action item in a yellow callout.
+- Lists summaries in two HTML tables: `Needs you (N)`, then `Everything else (M)`, each in incoming order; a section with no summaries is left out. Each row has summary, subject, sender, category, the action item in a yellow callout, and the two thread links.
+- Thread links: `📱 Phone →` is the Gmail mobile web link `https://mail.google.com/mail/mu/mp/#cv/Inbox/<threadId>` (`formatPhoneThreadLink`). On a phone it opens the thread with archive, delete and reply, also after the run archived it. Desktop Gmail ignores it and shows its start page. `💻 Desktop →` is the thread permalink (`GmailThread.getPermalink()`), which opens the thread on desktop and, on a phone, as Gmail's print-style page. No single Gmail link does both, and no link opens a given thread in the Gmail iOS app.
 - Appends legend enumerating all configured categories and descriptions.
 
 ## 5. Delivery (`sendSummaryEmail`)
