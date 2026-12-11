@@ -62,7 +62,7 @@ npm run dry-run:push
 npm run dry-run
 ```
 
-The dry run sends a digest to the owner and does not archive, label, or move the search watermark. `npm start` and `npm run start:push` run the live entry point (`summarizeAndSendDailyEmail`): they archive and label real threads and move the watermark, so they are not tests. The debug flags in `config.ts` do not make a live run safe, because the watermark still moves.
+The dry run sends a digest to the owner and does not archive, label, or move the search watermark. `npm start` and `npm run start:push` run the live entry point (`summarizeAndSendDailyEmail`): they archive and label real threads and move the watermark, so they are not tests. `npm run start:readonly` runs the same entry point from a read-only build (archive, label and watermark off): it sends the real digest and changes nothing else. `npm run deploy` rebuilds with the committed flags before it pushes.
 
 `dry-run:push` updates **HEAD** only — it does **not** redeploy the versioned deployment bound to the daily trigger. Use `npm run deploy` when ready to promote production settings.
 

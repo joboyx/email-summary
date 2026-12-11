@@ -10,15 +10,15 @@ This directory is the maintained source for verifying what the owner of email-su
 
 ## Driving conventions
 
-- The harness is clasp through the npm scripts: `npm run dry-run:push` (push the working tree to Head, then run the dry run) and `npm run dry-run` (run Head again).
-- Never drive `summarizeAndSendDailyEmail` by hand (`npm start`, `npm run start:push`). Only the scheduled trigger runs it.
+- The harness is clasp through the npm scripts: `npm run dry-run:push` (push the working tree to Head, then run the dry run), `npm run dry-run` (run Head again) and `npm run start:readonly` (read-only build of the working tree to Head, then run `summarizeAndSendDailyEmail`).
+- Drive `summarizeAndSendDailyEmail` by hand only through `npm run start:readonly`. Never with `npm start` or `npm run start:push`: they archive, label and move the watermark.
 - Read results from the owner's surfaces: the digest in Gmail, the inbox state, the run logs, and the monitoring service.
 - Do not change the mailbox: no archive, label or delete.
 
 ## Proof and skip reporting
 
 - Record the commit and worktree status, the command result, the log lines, and the digest content for the feature under test.
-- A dry run proves the digest, the search window and the heartbeat. It cannot prove archive, label, the watermark move or the scheduled trigger: report those as "unit tests only" until the first scheduled run after a deploy, then as checked or failed.
+- A dry run proves the digest, the search window and the heartbeat. A read-only live run also proves the live entry point and its real digest. Neither can prove archive, label, the watermark move or the scheduled trigger: report those as "unit tests only" until the first scheduled run after a deploy, then as checked or failed.
 - Report a check you could not run as `not checked` with the missing capability. Do not report it as passed through another path.
 
 ## Feature entry contract

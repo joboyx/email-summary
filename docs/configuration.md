@@ -2,9 +2,10 @@
 
 ## Runtime Flags (`src/config.ts`)
 
-- `EMAIL_SEND_ENABLED` (default `true`): Enables sending the digest email. The write flags do not stop a live run from moving `EMAIL_SEARCH_WATERMARK`, so they are not a test mode: test with `dryRunDailySummary` (`npm run dry-run:push`).
+- `EMAIL_SEND_ENABLED` (default `true`): Enables sending the digest email.
 - `EMAIL_ARCHIVE_ENABLED` (default `true`): Determines whether processed threads are archived.
 - `EMAIL_LABEL_ENABLED` (default `true`): Controls whether action-required labels are added.
+- `EMAIL_WATERMARK_ENABLED` (default `true`): Controls whether a successful live run saves `EMAIL_SEARCH_WATERMARK`. With archive, label and watermark off, a live run is read-only apart from the digest and the heartbeat: `npm run start:readonly` builds that way without a change to `src/config.ts`.
 - `EMAIL_SEARCH_PREVIOUS_DAYS` (default `1`): Number of days back to include in the Gmail search when no `EMAIL_SEARCH_WATERMARK` is stored (first run).
 - `EMAIL_SEARCH_RESULT_LIMIT` (default `undefined`): Maximum number of threads processed. Leave `undefined` for no limit.
 - `EMAIL_MAX_CONTENT_LENGTH` (`15_000`): Maximum characters from each message forwarded to OpenRouter, after quoted reply text is removed.

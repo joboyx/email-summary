@@ -3,6 +3,7 @@
 ## Current Coverage
 
 - **Remote dry run**: `npm run dry-run:push` pushes the working tree to Head and runs `dryRunDailySummary` against live Gmail data. It does not archive, label, or move the search watermark. This is the primary validation path (see `.agents/skills/email-summary-verify/SKILL.md`). `npm start` is the live run and is not a test.
+- **Read-only live run**: `npm run start:readonly` pushes a build with archive, label and watermark off and runs `summarizeAndSendDailyEmail`, so the live path and its real digest are tested without waiting for the scheduled run.
 - **Local verification (`npm test`)**: Runs ESLint with `--max-warnings=0`, `type-coverage` on `src/` (100% threshold via `tsconfig.json`), Jest tests in `test/*.test.ts`, and the TypeScript build without clasp side effects.
 - **Logging review**: Reliant on console output for verifying pipeline stages (search results, OpenRouter responses, label operations).
 
@@ -30,5 +31,5 @@ Jest runs against a VM sandbox that transpiles `src/` modules in Apps Script loa
 
 ## Pre-Deploy Checklist
 
-- Ensure debug flags (`EMAIL_SEND_ENABLED`, `EMAIL_ARCHIVE_ENABLED`, `EMAIL_LABEL_ENABLED`) are set to production-ready values, as documented in README.
+- Ensure debug flags (`EMAIL_SEND_ENABLED`, `EMAIL_ARCHIVE_ENABLED`, `EMAIL_LABEL_ENABLED`, `EMAIL_WATERMARK_ENABLED`) are set to production-ready values, as documented in README.
 - Run `npm run dry-run:push` to confirm pipeline success, and inspect the logs for warnings or errors.

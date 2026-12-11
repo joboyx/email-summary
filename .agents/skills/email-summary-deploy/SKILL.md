@@ -22,6 +22,7 @@ Run from the **email-summary** repository root (`npm` scripts assume this cwd).
    - `EMAIL_SEND_ENABLED = true`
    - `EMAIL_ARCHIVE_ENABLED = true`
    - `EMAIL_LABEL_ENABLED = true`
+   - `EMAIL_WATERMARK_ENABLED = true`
    - `EMAIL_SEARCH_PREVIOUS_DAYS = 1`
    - `EMAIL_SEARCH_RESULT_LIMIT = undefined`
 3. If any value is wrong, fix it in `src/config.ts` before deploying. Do not deploy with debug flags.

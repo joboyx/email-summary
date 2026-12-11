@@ -19,7 +19,7 @@ The owner uses this app through Gmail: a digest arrives each morning, threads le
 
 - **Two code versions live in Apps Script.** The daily trigger runs a numbered deployment version (`meta.activeDeploymentVersion` in `package.json`). `clasp push` changes only **Head**. Code on Head does not run on schedule until `npm run deploy`.
 - **`clasp run` runs Head** (dev mode) with the project's real Script Properties and the owner's real mailbox.
-- **The dry run is the only safe remote test.** `dryRunDailySummary` searches, summarizes and mails the digest to the owner with the `🧪 DRY RUN · ` subject and a diagnostics block. It does not archive, label or move the search watermark. It sends the same heartbeat pings as the daily run.
+- **Two safe remote tests.** The dry run `dryRunDailySummary` searches, summarizes and mails the digest to the owner with the `🧪 DRY RUN · ` subject and a diagnostics block. The read-only live run `npm run start:readonly` runs the real `summarizeAndSendDailyEmail` with archive, label and watermark off and sends the real digest. Neither archives, labels or moves the search watermark; both send the same heartbeat pings as the daily run. Do not wait for the scheduled run to see the live path: run `npm run start:readonly`.
 
 The checks below go in order. The [feature map](features/README.md) says which check proves which behavior.
 
@@ -160,8 +160,8 @@ After step 3, Head holds your working tree. The scheduled trigger is not affecte
 
 ## 6. Safety rules
 
-- **Never run the live entry point as a test.** `summarizeAndSendDailyEmail` (`npm start`, `npm run start:push`) archives and labels real threads and moves the watermark. A manual live run takes the mail out of the next morning's digest.
-- **Never use the write flags as a test mode.** `EMAIL_SEND_ENABLED`, `EMAIL_ARCHIVE_ENABLED` and `EMAIL_LABEL_ENABLED` in `src/config.ts` do not stop the watermark from moving. A live run with the flags off still moves it, and the next real run skips that mail. Use the dry run.
+- **Test the live entry point only read-only.** `npm start` and `npm run start:push` archive and label real threads and move the watermark: a manual run with them takes the mail out of the next morning's digest. `npm run start:readonly` runs the same `summarizeAndSendDailyEmail` with archive, label and watermark off (in `dist/` only): it sends the real digest, changes nothing else, and proves the live path without waiting for the scheduled run.
+- **Prove a read-only live run.** Before and after it, list the inbox thread ids and read the `🤖 EmailSummary/⚠️ ActionRequired` label's thread count (Gmail API, read-only): no thread may leave the inbox and the count must stay the same. Then run a dry run: its `Watermark used` must be the same as before the live run.
 - **Never print secrets.** Do not print the heartbeat URL or any Script Property value in chat, logs, commits or files. When you compare the `Watermark used` value of two dry runs, report only "same" or "different".
 - **Do not change the mailbox.** Do not archive, label or delete the dry-run digest or any thread. The owner removes dry-run digests. The next daily run skips them, because their subject holds `📝 Daily Email Summary`.
 - **A dry run counts as a run for the monitor.** With the heartbeat on, a dry run sends `start` and success (or `fail`) pings. A `fail` ping alerts the owner, and a success ping can hide a missed scheduled run until the next period. Tell the owner when you run a dry run while the monitor shows a problem.
