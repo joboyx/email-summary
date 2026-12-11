@@ -23,7 +23,9 @@ describe('formatSummariesAsHTML', () => {
     expect(html).toContain('💼 Project update ready');
     expect(html).toContain('<strong>Subject:</strong> Project update');
     expect(html).toContain("<span style='font-size: 18px;'>⚠️</span> Review deck");
-    expect(html).toContain('https://mail.example/thread-1');
+    expect(visibleText(html)).toContain('Original email: 📱 Phone → · 💻 Desktop →');
+    expect(html).toContain('href="https://mail.google.com/mail/mu/mp/#cv/Inbox/thread-1"');
+    expect(html).toContain('href="https://mail.example/thread-1"');
     expect(html).toContain('marketing - Promotional content');
     expect(html).not.toContain('could not be summarized');
     expect(html).not.toContain('Dry run diagnostics');
@@ -107,11 +109,14 @@ describe('digest top block and sections', () => {
     const text = visibleText(html);
 
     expect(text).toContain(
-      'Daily Email Summary ⚠️ 2 need you Review deck · sender@example.com · Open → Pay invoice by Friday · billing@example.com · Open → 4 emails handled: 2 transactions · 1 jobs · 1 newsletter Needs you (2) 💼 Project update ready',
+      'Daily Email Summary ⚠️ 2 need you Review deck · sender@example.com · 📱 Phone → · 💻 Desktop → Pay invoice by Friday · billing@example.com · 📱 Phone → · 💻 Desktop → 4 emails handled: 2 transactions · 1 jobs · 1 newsletter Needs you (2) 💼 Project update ready',
     );
     expect(html).toContain("<div style='background: #fff3cd; padding: 12px; border-radius: 4px;'>");
     expect(html).toContain(
-      `<a href="https://mail.example/thread-2" style='color: #0066cc; text-decoration: none; white-space: nowrap;'>Open →</a>`,
+      `<a href="https://mail.google.com/mail/mu/mp/#cv/Inbox/thread-2" style='color: #0066cc; text-decoration: none; white-space: nowrap;'>📱 Phone →</a>`,
+    );
+    expect(html).toContain(
+      `<a href="https://mail.example/thread-2" style='color: #0066cc; text-decoration: none; white-space: nowrap;'>💻 Desktop →</a>`,
     );
     expect(text).not.toContain('Nothing needs you today');
     expect(text).not.toContain('Hello,');
@@ -134,7 +139,7 @@ describe('digest top block and sections', () => {
     const text = visibleText(gas().formatSummariesAsHTML([sampleSummary], 0));
 
     expect(text).toContain(
-      '⚠️ 1 needs you Review deck · sender@example.com · Open → 1 email handled: 1 jobs Needs you (1) 💼 Project update ready',
+      '⚠️ 1 needs you Review deck · sender@example.com · 📱 Phone → · 💻 Desktop → 1 email handled: 1 jobs Needs you (1) 💼 Project update ready',
     );
     expect(text).not.toContain('Everything else (');
   });

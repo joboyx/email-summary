@@ -69,6 +69,29 @@ function formatNeedsYouText(count: number): string {
 }
 
 /**
+ * Build the Gmail mobile web link to a thread.
+ * On a phone it opens the thread with archive, delete and reply, also after the thread was
+ * archived (the `Inbox` path still finds it). Desktop Gmail ignores this link and shows its
+ * start page, so the digest also keeps the thread permalink for desktop.
+ * @param threadId Gmail thread id (hex), as returned by `GmailThread.getId()`.
+ * @returns URL such as `https://mail.google.com/mail/mu/mp/#cv/Inbox/<threadId>`.
+ */
+function formatPhoneThreadLink(threadId: string): string {
+  return `https://mail.google.com/mail/mu/mp/#cv/Inbox/${threadId}`;
+}
+
+/**
+ * Render the two links to the original email: one for a phone and one for desktop.
+ * @param summary Summary whose thread the links open.
+ * @returns HTML fragment `📱 Phone → · 💻 Desktop →`.
+ */
+function formatThreadLinks(summary: EmailSummary): string {
+  const linkStyle = "style='color: #0066cc; text-decoration: none; white-space: nowrap;'";
+  // One nowrap span keeps the pair on one line, so a phone never splits it.
+  return `<span style='white-space: nowrap;'><a href="${formatPhoneThreadLink(summary.threadId)}" ${linkStyle}>📱 Phone →</a><span style='color: #666;'> · </span><a href="${summary.link}" ${linkStyle}>💻 Desktop →</a></span>`;
+}
+
+/**
  * Render the top block of the digest: the action items on yellow, or a green all-clear line.
  * @param needsYou Summaries with an action item, in digest order.
  * @returns HTML fragment for the top of the digest body.
@@ -82,7 +105,7 @@ function formatNeedsYouBlock(needsYou: EmailSummary[]): string {
   const lines = needsYou
     .map(
       (summary) => `
-          <div style='font-size: 15px; margin-top: 6px;'><strong>${summary.actionItem}</strong><span style='color: #666;'> · ${summary.from} · </span><a href="${summary.link}" style='color: #0066cc; text-decoration: none; white-space: nowrap;'>Open →</a></div>`,
+          <div style='font-size: 15px; margin-top: 6px;'><strong>${summary.actionItem}</strong><span style='color: #666;'> · ${summary.from} · </span>${formatThreadLinks(summary)}</div>`,
     )
     .join('');
 
@@ -144,7 +167,8 @@ function formatSummarySection(heading: string, summaries: EmailSummary[]): strin
 }
 
 /**
- * Render one summary as a table row: summary, subject, sender, category, action item box and link.
+ * Render one summary as a table row: summary, subject, sender, category, action item box and
+ * the phone and desktop links to the original email.
  * @param summary Summary to render.
  * @returns HTML `<tr>` fragment.
  */
@@ -163,7 +187,7 @@ function formatSummaryRow(summary: EmailSummary): string {
   }
 
   html += `<div style='font-size: 13px; margin-top: 8px;'>
-                <a href="${summary.link}" style='color: #0066cc; text-decoration: none;'>View Original Email →</a>
+                <span style='color: #666;'>Original email: </span>${formatThreadLinks(summary)}
               </div>
               </td>
             </tr>`;
