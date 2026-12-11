@@ -13,7 +13,7 @@ Jest runs against a VM sandbox that transpiles `src/` modules in Apps Script loa
 | Area                 | Coverage                                                                                                                                             |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Gmail search         | `getSearchWindow` (watermark and first-run window), `saveSearchWatermark`, `prepareEmailBodyForModel`, `getInboxEmailsSince` (window filtering)      |
-| OpenRouter           | `parseSummaryLine`, `fetchOpenRouterChatCompletions` (order, 429-only retry), `summarizeEmails` (batches, failures, resolved model)                  |
+| OpenRouter           | `parseSummaryLine`, `fetchOpenRouterChatCompletions` (order, retry on 429 and 5xx only), `summarizeEmails` (batches, failures, resolved model)       |
 | HTML / Gmail actions | `formatSummariesAsHTML` (failed-email notice), `sendSummaryEmail`, `archiveThreads`, `addLabels`, `getOrCreateLabel`                                 |
 | Orchestration        | `summarizeAndSendDailyEmail` (watermark saved only on full success, summarize failure, rethrow), `dryRunDailySummary` (no side effects, diagnostics) |
 

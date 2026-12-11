@@ -10,7 +10,7 @@
 
 ## Search Strategy
 
-- Query pattern: `in:inbox after:<epoch seconds> -subject:"📝 Daily Email Summary"`.
+- Query pattern: `in:inbox after:<epoch seconds> -subject:"📝 Daily Email Summary" -from:<sender>`. The `-from:` term excludes the Apps Script failure notices (`EMAIL_SEARCH_EXCLUDED_SENDER` in `src/config.ts`).
 - `getSearchWindow()` returns the window start: the script property `EMAIL_SEARCH_WATERMARK` (start of the last fully successful run), or 00:00 `EMAIL_SEARCH_PREVIOUS_DAYS` days ago when none is stored.
 - Local filtering keeps messages dated at or after the window start (important when threads contain older replies).
 
@@ -23,13 +23,14 @@
 ## Archiving
 
 - Controlled via `EMAIL_ARCHIVE_ENABLED`.
-- `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` prevents archiving categories (default `personal`).
+- `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` prevents archiving categories (default `personal`). A thread whose category is not a known name is not archived.
 - Uses `GmailApp.moveThreadToArchive(thread)` and logs action with `explainEmail` helper.
 
 ## Labeling
 
 - Enabled via `EMAIL_LABEL_ENABLED`.
 - `getOrCreateLabel` splits label path (`🤖 EmailSummary/⚠️ ActionRequired`) and ensures each level exists, caching results per execution.
+- Threads are labelled before they are archived. A thread with an unknown category is not labelled.
 - Labels applied only when `actionItem` is present and not case-insensitive `none`.
 
 ## Sending Digest
