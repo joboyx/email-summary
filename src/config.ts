@@ -18,6 +18,13 @@ const EMAIL_DRY_RUN_SUBJECT_PREFIX = '🧪 DRY RUN · ';
 const EMAIL_MAX_CONTENT_LENGTH = 15000;
 // Script property that holds the start time (ISO 8601) of the last fully successful run.
 const EMAIL_SEARCH_WATERMARK_PROPERTY = 'EMAIL_SEARCH_WATERMARK';
+/**
+ * Sender of the failure notices that Apps Script mails to the owner when a run fails.
+ * The search skips it, so the next run does not summarize and archive the notice about its own failure.
+ */
+const EMAIL_SEARCH_EXCLUDED_SENDER = 'noreply-apps-scripts-notifications@google.com';
+// Optional script property that holds the base ping URL of an outside job-monitoring service.
+const HEARTBEAT_URL_PROPERTY = 'HEARTBEAT_URL';
 const EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE = ['personal'];
 const EMAIL_LABEL_ROOT = '🤖 EmailSummary';
 const EMAIL_LABEL_ACTION_REQUIRED = `${EMAIL_LABEL_ROOT}/⚠️ ActionRequired`;

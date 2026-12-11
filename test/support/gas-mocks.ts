@@ -78,21 +78,25 @@ export function installGasMocks(mocks: GasTestMocks, target: typeof globalThis =
     },
   };
 
+  // `fetch` and `fetchAll` record into one call list and answer from one response queue, in call order.
+  const respond = (url: string, options: GoogleAppsScript.URL_Fetch.URLFetchRequestOptions) => {
+    mocks.urlFetchCalls.push({ url, options });
+    const next = mocks.urlFetchResponses.shift();
+    if (!next) {
+      throw new Error(`UrlFetchApp called without a queued response for ${url}`);
+    }
+
+    return {
+      getResponseCode: () => next.status,
+      getContentText: () => next.body,
+    };
+  };
+
   globals.UrlFetchApp = {
+    fetch: respond,
     fetchAll: (requests: GoogleAppsScript.URL_Fetch.URLFetchRequest[]) => {
       mocks.urlFetchAllBatchSizes.push(requests.length);
-      return requests.map(({ url, ...options }) => {
-        mocks.urlFetchCalls.push({ url, options });
-        const next = mocks.urlFetchResponses.shift();
-        if (!next) {
-          throw new Error(`UrlFetchApp.fetchAll called without a queued response for ${url}`);
-        }
-
-        return {
-          getResponseCode: () => next.status,
-          getContentText: () => next.body,
-        };
-      });
+      return requests.map(({ url, ...options }) => respond(url, options));
     },
   };
 

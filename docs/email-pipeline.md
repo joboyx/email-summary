@@ -4,14 +4,15 @@
 
 - **Function**: `summarizeAndSendDailyEmail`
 - **Invocation**: Manual run (`npm start` / clasp run) or time-based UI trigger bound to `meta.activeDeploymentVersion`.
-- **Guardrails**: Logs and rethrows every error, so Apps Script marks the run failed and emails the owner. When some emails could not be summarized, the digest is still sent, archive and label skip the threads of those emails, then the run throws an error that names the count.
+- **Guardrails**: Logs and rethrows every error, so Apps Script marks the run failed and emails the owner. When some emails could not be summarized, the digest is still sent, archive and label skip the threads of those emails (and of emails with an unknown category), then the run throws an error that names the count.
 - **Watermark**: After a fully successful run (send, archive and label done, zero failed emails), the run start time is saved in the script property `EMAIL_SEARCH_WATERMARK`. A failed run leaves it unchanged, so the next run covers the missed period.
+- **Heartbeat**: When the optional script property `HEARTBEAT_URL` is set, the daily entry point sends a GET ping to `<url>/start` at the start, to `<url>` on success, and to `<url>/fail` on an error or a failed email. The dry run sends no ping. A failed ping is logged and never changes the run. The ping has no body or query string.
 - **Dry run**: `dryRunDailySummary` uses the same pipeline, sends the digest only to the owner with subject prefix `🧪 DRY RUN · ` and a diagnostics block (search string, watermark, counts, model time, resolved model), and never archives, labels or saves the watermark.
 
 ## 2. Message Discovery (`getSearchWindow`, `getInboxEmailsSince`)
 
 - Window start: the stored watermark; with none stored (first run), 00:00 `EMAIL_SEARCH_PREVIOUS_DAYS` days ago in the script time zone.
-- Builds Gmail search query: `in:inbox after:<epoch seconds> -subject:"📝 Daily Email Summary"`.
+- Builds Gmail search query: `in:inbox after:<epoch seconds> -subject:"📝 Daily Email Summary" -from:<sender>`. The `-from:` term excludes the Apps Script failure notices (`EMAIL_SEARCH_EXCLUDED_SENDER`), so a run does not summarize the notice about an earlier failure.
 - Retrieves threads with `GmailApp.search`; truncates to `EMAIL_SEARCH_RESULT_LIMIT` when defined.
 - Keeps messages dated at or after the window start.
 - Removes quoted reply text (lines that start with `>`, and everything from an `On <...> wrote:` line onward), then caps the body at `EMAIL_MAX_CONTENT_LENGTH` (15,000) characters.
@@ -24,7 +25,7 @@
   - Single user message containing email metadata and YAML-formatted category list.
   - Behavioral guidelines emphasizing new content and action item threshold.
 - Sends the requests in batches of `OPENROUTER_BATCH_SIZE` (5) via `UrlFetchApp.fetchAll` with Bearer token from `OPENROUTER_API_KEY` script property and OpenRouter attribution headers.
-- Parses returned text into key/value pairs (`category`, `summary`, `actionItem`).
+- Parses returned text into key/value pairs (`category`, `summary`, `actionItem`). Field prefixes match after leading whitespace is trimmed and without regard to case. The category is lower-cased.
 - Validates emoji prefix; on mismatch, replaces summary with warning text.
 - Collects successful summaries and sorts by category, then descending `messageDate`; returns failed emails separately.
 
@@ -42,8 +43,10 @@
 
 ## 6. Post Processing
 
-- **Archiving (`archiveThreads`)**: when `EMAIL_ARCHIVE_ENABLED` is true, moves thread to archive unless its category is listed in `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` (default excludes `personal`).
+- Threads whose summary has a category that is not a known name in `EMAIL_CATEGORIES` are not labelled or archived. They stay in the inbox, and one warning is logged for each.
+- Labels are added before threads are archived.
 - **Labeling (`addLabels`)**: when `EMAIL_LABEL_ENABLED` is true, attaches `🤖 EmailSummary/⚠️ ActionRequired` to threads with actionable items. Labels are created on demand with `getOrCreateLabel`.
+- **Archiving (`archiveThreads`)**: when `EMAIL_ARCHIVE_ENABLED` is true, moves thread to archive when its category is known and is not listed in `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE` (default excludes `personal`).
 
 ## 7. Logging & Observability
 

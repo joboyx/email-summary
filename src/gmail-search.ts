@@ -56,12 +56,13 @@ function prepareEmailBodyForModel(plainBody: string): string {
 
 /**
  * Search the inbox for messages dated at or after the window start and normalize them into pipeline inputs.
+ * The search skips earlier digests and the Apps Script failure notices.
  * @param windowStart Earliest message date to include.
  * @returns The Gmail search string used and the email payloads ready for OpenRouter summarization.
  */
 function getInboxEmailsSince(windowStart: Date): InboxSearchResult {
   const afterEpochSeconds = Math.floor(windowStart.getTime() / 1000);
-  const searchString = `in:inbox after:${afterEpochSeconds} -subject:"${EMAIL_SUBJECT.split(' for')[0]}"`;
+  const searchString = `in:inbox after:${afterEpochSeconds} -subject:"${EMAIL_SUBJECT.split(' for')[0]}" -from:${EMAIL_SEARCH_EXCLUDED_SENDER}`;
   console.log('searchString: ', searchString);
   let threads = GmailApp.search(searchString);
   const emails: EmailInput[] = [];

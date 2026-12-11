@@ -25,10 +25,19 @@ function buildOpenRouterRequest(
 }
 
 /**
+ * Tell whether a retry can help for an HTTP status: rate limited (429) or a server error (5xx).
+ * @param status HTTP status code, or the error code in the response body.
+ * @returns True for 429 and 5xx.
+ */
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/**
  * Validate one OpenRouter HTTP response.
  * @param status HTTP status code.
  * @param text Response body text.
- * @returns The parsed response, or an error flagged as rate limited when a retry can help.
+ * @returns The parsed response, or an error flagged as retryable when a retry can help.
  */
 function readOpenRouterResponse(status: number, text: string): OpenRouterCallResult {
   let json: OpenRouterChatCompletionResponse;
@@ -39,7 +48,7 @@ function readOpenRouterResponse(status: number, text: string): OpenRouterCallRes
     return {
       ok: false,
       error: new Error(`OpenRouter returned non-JSON (HTTP ${status})`),
-      rateLimited: status === 429,
+      retryable: isRetryableStatus(status),
     };
   }
 
@@ -49,17 +58,18 @@ function readOpenRouterResponse(status: number, text: string): OpenRouterCallRes
     return {
       ok: false,
       error: new Error(`OpenRouter rate limited: ${json.error?.message ?? text.substring(0, 200)}`),
-      rateLimited: true,
+      retryable: true,
     };
   }
 
   if (json.error) {
+    const code = json.error.code ?? status;
     return {
       ok: false,
       error: new Error(
-        `OpenRouter error ${json.error.code ?? status}: ${json.error.message ?? JSON.stringify(json.error)}`,
+        `OpenRouter error ${code}: ${json.error.message ?? JSON.stringify(json.error)}`,
       ),
-      rateLimited: false,
+      retryable: isRetryableStatus(code),
     };
   }
 
@@ -67,7 +77,7 @@ function readOpenRouterResponse(status: number, text: string): OpenRouterCallRes
     return {
       ok: false,
       error: new Error(`OpenRouter HTTP ${status}: ${text.substring(0, 200)}`),
-      rateLimited: false,
+      retryable: isRetryableStatus(status),
     };
   }
 
@@ -75,7 +85,7 @@ function readOpenRouterResponse(status: number, text: string): OpenRouterCallRes
     return {
       ok: false,
       error: new Error('OpenRouter response missing choices[0].message.content'),
-      rateLimited: false,
+      retryable: false,
     };
   }
 
@@ -83,7 +93,8 @@ function readOpenRouterResponse(status: number, text: string): OpenRouterCallRes
 }
 
 /**
- * POST several chat/completions requests in parallel; retry only the rate-limited (429) ones.
+ * POST several chat/completions requests in parallel; retry only the rate-limited (429)
+ * and server-error (5xx) ones.
  * @param payloads Chat completion request bodies, one per email.
  * @returns One result per payload, in payload order.
  */
@@ -97,27 +108,27 @@ function fetchOpenRouterChatCompletions(
     const responses = UrlFetchApp.fetchAll(
       pending.map((index) => buildOpenRouterRequest(payloads[index])),
     );
-    const rateLimited: number[] = [];
+    const retrying: number[] = [];
 
     responses.forEach((response, position) => {
       const index = pending[position];
       const result = readOpenRouterResponse(response.getResponseCode(), response.getContentText());
 
-      if (!result.ok && result.rateLimited && attempt < OPENROUTER_MAX_RETRIES) {
-        rateLimited.push(index);
+      if (!result.ok && result.retryable && attempt < OPENROUTER_MAX_RETRIES) {
+        retrying.push(index);
       } else {
         results[index] = result;
       }
     });
 
-    if (rateLimited.length > 0) {
+    if (retrying.length > 0) {
       console.warn(
-        `OpenRouter 429 for ${rateLimited.length} request(s) (attempt ${attempt}/${OPENROUTER_MAX_RETRIES}), retrying in ${OPENROUTER_RETRY_DELAY_MS}ms`,
+        `OpenRouter rate limit or server error for ${retrying.length} request(s) (attempt ${attempt}/${OPENROUTER_MAX_RETRIES}), retrying in ${OPENROUTER_RETRY_DELAY_MS}ms`,
       );
       Utilities.sleep(OPENROUTER_RETRY_DELAY_MS);
     }
 
-    pending = rateLimited;
+    pending = retrying;
   }
 
   return results;
@@ -125,12 +136,14 @@ function fetchOpenRouterChatCompletions(
 
 /**
  * Extract a labeled field from newline-delimited model output.
+ * The prefix matches after leading whitespace and without regard to case (`  Category:`).
  * @param lines Response lines split from OpenRouter message content.
  * @param prefix Field prefix to match, e.g. `summary:` or `category:`.
  * @returns Trimmed value after the matched prefix.
  */
 function parseSummaryLine(lines: string[], prefix: string): string {
-  const line = lines.find((l) => l.startsWith(prefix));
+  const lowerPrefix = prefix.toLowerCase();
+  const line = lines.map((l) => l.trimStart()).find((l) => l.toLowerCase().startsWith(lowerPrefix));
   if (!line) {
     throw new Error(`OpenRouter response missing line starting with "${prefix}"`);
   }
@@ -202,7 +215,8 @@ function toEmailSummary(email: EmailInput, json: OpenRouterChatCompletionRespons
   const summary: EmailSummary = {
     ...email,
     summary: parseSummaryLine(summaryText, 'summary:'),
-    category: parseSummaryLine(summaryText, 'category:'),
+    // Lower-case once here, so `Personal` matches the category names in config.
+    category: parseSummaryLine(summaryText, 'category:').toLowerCase(),
     actionItem: parseSummaryLine(summaryText, 'actionItem:'),
   };
 
@@ -255,7 +269,7 @@ function summarizeEmails(emails: EmailInput[]): SummarizeEmailsResult {
     } catch (error) {
       // A transport failure (timeout, DNS) fails the whole fetchAll: count every email of the batch as failed.
       const batchError = error instanceof Error ? error : new Error(String(error));
-      results = batch.map(() => ({ ok: false, error: batchError, rateLimited: false }));
+      results = batch.map(() => ({ ok: false, error: batchError, retryable: false }));
     }
 
     const elapsedMs = Date.now() - batchStartMs;

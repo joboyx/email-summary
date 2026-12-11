@@ -30,11 +30,11 @@ function contentOf(result: OpenRouterCallResult): string | undefined {
   return result.response.choices?.[0]?.message?.content;
 }
 
-function errorOf(result: OpenRouterCallResult): { message: string; rateLimited: boolean } {
+function errorOf(result: OpenRouterCallResult): { message: string; retryable: boolean } {
   if (result.ok) {
     throw new Error('Expected a failed result');
   }
-  return { message: result.error.message, rateLimited: result.rateLimited };
+  return { message: result.error.message, retryable: result.retryable };
 }
 
 function sentMessageContents(): string[] {
@@ -50,6 +50,14 @@ describe('parseSummaryLine', () => {
     const lines = ['category: personal', 'summary: 👥 Reply from friend', 'actionItem: None'];
 
     expect(gas().parseSummaryLine(lines, 'category:')).toBe('personal');
+    expect(gas().parseSummaryLine(lines, 'summary:')).toBe('👥 Reply from friend');
+    expect(gas().parseSummaryLine(lines, 'actionItem:')).toBe('None');
+  });
+
+  test('matches the prefix after leading whitespace and without regard to case', () => {
+    const lines = ['  Category: Personal', '\tSUMMARY: 👥 Reply from friend', 'ActionItem: None'];
+
+    expect(gas().parseSummaryLine(lines, 'category:')).toBe('Personal');
     expect(gas().parseSummaryLine(lines, 'summary:')).toBe('👥 Reply from friend');
     expect(gas().parseSummaryLine(lines, 'actionItem:')).toBe('None');
   });
@@ -108,7 +116,39 @@ describe('fetchOpenRouterChatCompletions', () => {
     expect(globalThis.gasTestMocks.sleepCalls).toEqual([2000, 2000]);
     expect(errorOf(result)).toEqual({
       message: 'OpenRouter rate limited: slow down',
-      rateLimited: true,
+      retryable: true,
+    });
+  });
+
+  test('retries server errors (5xx) like rate limits', () => {
+    globalThis.gasTestMocks.urlFetchResponses.push(
+      { status: 502, body: '<html>Bad Gateway</html>' },
+      { status: 503, body: JSON.stringify({ error: { code: 503, message: 'overloaded' } }) },
+      openRouterReply('reply a'),
+    );
+
+    const [result] = gas().fetchOpenRouterChatCompletions([chatPayload('a')]);
+
+    expect(globalThis.gasTestMocks.urlFetchCalls).toHaveLength(3);
+    expect(globalThis.gasTestMocks.sleepCalls).toEqual([2000, 2000]);
+    expect(contentOf(result)).toBe('reply a');
+    expect(globalThis.gasTestMocks.consoleWarnings).toHaveLength(2);
+    expect(globalThis.gasTestMocks.consoleWarnings.join('\n')).not.toContain('429');
+  });
+
+  test('returns a server error after the attempt limit', () => {
+    const serverError = {
+      status: 500,
+      body: JSON.stringify({ error: { code: 500, message: 'upstream down' } }),
+    };
+    globalThis.gasTestMocks.urlFetchResponses.push(serverError, serverError, serverError);
+
+    const [result] = gas().fetchOpenRouterChatCompletions([chatPayload('a')]);
+
+    expect(globalThis.gasTestMocks.urlFetchCalls).toHaveLength(3);
+    expect(errorOf(result)).toEqual({
+      message: 'OpenRouter error 500: upstream down',
+      retryable: true,
     });
   });
 
@@ -124,7 +164,7 @@ describe('fetchOpenRouterChatCompletions', () => {
     expect(globalThis.gasTestMocks.sleepCalls).toEqual([]);
     expect(errorOf(result)).toEqual({
       message: 'OpenRouter error 400: bad request',
-      rateLimited: false,
+      retryable: false,
     });
   });
 });
@@ -186,10 +226,20 @@ describe('summarizeEmails', () => {
     expect(summaries[0].actionItem).toBe('Reply by Friday');
   });
 
+  test('stores the model category trimmed and in lower case', () => {
+    globalThis.gasTestMocks.urlFetchResponses.push(
+      openRouterReply('Category:  Personal \nsummary: 👥 Family update\nactionItem: None'),
+    );
+
+    const { summaries } = gas().summarizeEmails([emailInput('m1')]);
+
+    expect(summaries[0].category).toBe('personal');
+  });
+
   test('reports failed emails and keeps summarizing the others', () => {
     globalThis.gasTestMocks.urlFetchResponses.push(
       openRouterReply('category: jobs\nsummary: 💼 Role\nactionItem: None'),
-      { status: 500, body: JSON.stringify({ error: { code: 500, message: 'upstream down' } }) },
+      { status: 400, body: JSON.stringify({ error: { code: 400, message: 'bad request' } }) },
       openRouterReply('no labeled lines'),
     );
 
@@ -202,7 +252,7 @@ describe('summarizeEmails', () => {
     expect(summaries.map((summary) => summary.messageId)).toEqual(['m1']);
     expect(failed.map((email) => email.messageId)).toEqual(['m2', 'm3']);
     expect(globalThis.gasTestMocks.consoleErrors).toEqual([
-      'Failed to summarize email: Subject m2. Error: OpenRouter error 500: upstream down',
+      'Failed to summarize email: Subject m2. Error: OpenRouter error 400: bad request',
       'Failed to summarize email: Subject m3. Error: OpenRouter response missing line starting with "summary:"',
     ]);
   });

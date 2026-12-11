@@ -16,6 +16,7 @@ const SOURCE_ORDER = [
   'openrouter.ts',
   'html-format.ts',
   'gmail-actions.ts',
+  'heartbeat.ts',
   'main.ts',
 ];
 

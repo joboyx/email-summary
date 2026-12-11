@@ -60,7 +60,12 @@ interface OpenRouterChatCompletionResponse {
  */
 type OpenRouterCallResult =
   | { ok: true; response: OpenRouterChatCompletionResponse }
-  | { ok: false; error: Error; rateLimited: boolean };
+  | { ok: false; error: Error; retryable: boolean };
+
+/**
+ * Run state reported to the heartbeat monitoring service.
+ */
+type HeartbeatSignal = 'start' | 'success' | 'fail';
 
 interface SearchWindow {
   /**

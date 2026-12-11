@@ -43,14 +43,14 @@
 ## Response Handling
 
 - The code expects the completion to contain newline-separated `category: ...`, `summary: ...`, and `actionItem: ...` lines in `choices[0].message.content`.
-- `summarizeEmails` splits the text by newline and extracts values by prefix matching.
+- `summarizeEmails` splits the text by newline and extracts values by prefix matching. The match ignores leading whitespace and letter case, and the category is lower-cased.
 - Emoji validation ensures the summary begins with one of the configured emojis; otherwise the summary is replaced with `⚠️ Invalid emoji detected. Please review.`
 
 ## Error Handling
 
 - Missing `OPENROUTER_API_KEY` throws before any API calls with a message pointing to script properties.
 - `fetchOpenRouterChatCompletions` sends a batch of `OPENROUTER_BATCH_SIZE` (5) requests in parallel with `UrlFetchApp.fetchAll` and `muteHttpExceptions`, and validates each response before parsing `choices`. Each batch logs its elapsed ms.
-- HTTP 429 and `{ error: { code: 429 } }` responses retry up to 3 attempts with a 2s delay; only the rate-limited requests are sent again.
+- HTTP 429, HTTP 5xx, and `{ error: { code: 429 } }` or a 5xx error code in the body retry up to 3 attempts with a 2s delay; only those requests are sent again. Other 4xx responses are not retried.
 - Other API errors become a failed result with the OpenRouter message instead of failing on undefined `choices`.
 - Per-email failures log `Failed to summarize email: <subject>. Error: <message>`; processing continues for remaining messages, and the failed emails are reported to the entry point (see `docs/email-pipeline.md`).
 

@@ -5,7 +5,8 @@
 /**
  * Search, summarize, and send the digest. A live run also archives and labels;
  * a dry run sends the digest with a prefixed subject and a diagnostics block, and changes nothing else.
- * Emails in a thread that has a failed email are not archived or labelled, so that thread stays in the inbox.
+ * Emails in a thread that has a failed email, or an email with an unknown category, are not archived
+ * or labelled, so that thread stays in the inbox. Threads are labelled before they are archived.
  * @param dryRun True to skip archive and label and to mark the digest as a dry run.
  * @returns Run start time and the number of emails that could not be summarized.
  */
@@ -33,20 +34,29 @@ function runDailySummary(dryRun: boolean): DailySummaryRun {
   }
 
   sendSummaryEmail(formatSummariesAsHTML(summaries, failed.length));
-  const failedThreadIds = new Set(failed.map((email) => email.threadId));
-  const processedSummaries = summaries.filter((summary) => !failedThreadIds.has(summary.threadId));
-  archiveThreads(processedSummaries);
+  const unknownCategory = summaries.filter((summary) => !isKnownCategory(summary.category));
+  unknownCategory.forEach((summary) => {
+    console.warn(`Unknown category, not archived or labelled: ${explainEmail(summary)}`);
+  });
+  const keptThreadIds = new Set([...failed, ...unknownCategory].map((email) => email.threadId));
+  const processedSummaries = summaries.filter((summary) => !keptThreadIds.has(summary.threadId));
+  // Label first: a Gmail error between the two steps then cannot leave an archived thread without its label.
   addLabels(processedSummaries);
+  archiveThreads(processedSummaries);
   return { runStart, failed };
 }
 
 /**
- * Daily trigger entry point: send the digest, archive and label threads, then move the search watermark.
+ * Daily trigger entry point: send the digest, label and archive threads, then move the search watermark.
  * Any error is logged and rethrown so Apps Script marks the run failed and emails the owner.
  * When some emails could not be summarized, the digest is still sent, then the run fails and the watermark stays.
+ * When the `HEARTBEAT_URL` script property is set, the run pings start, then success or fail.
  * @returns Success result for clasp runs.
  */
 function summarizeAndSendDailyEmail(): DailySummaryResult {
+  const heartbeatUrl = getHeartbeatUrl();
+  sendHeartbeat(heartbeatUrl, 'start');
+
   try {
     const { runStart, failed } = runDailySummary(false);
 
@@ -59,9 +69,11 @@ function summarizeAndSendDailyEmail(): DailySummaryResult {
     }
 
     saveSearchWatermark(runStart);
+    sendHeartbeat(heartbeatUrl, 'success');
     return { success: true, message: 'Email summary processed successfully' };
   } catch (error) {
     console.error('Error in summarizeAndSendDailyEmail:', error);
+    sendHeartbeat(heartbeatUrl, 'fail');
     throw error;
   }
 }

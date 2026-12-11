@@ -36,15 +36,15 @@ Apps Script loads all compiled `.js` files in `dist/` into a shared global names
 3. **Output**:
    - HTML digest string containing summary rows and category legend.
    - Email sent via `MailApp.sendEmail` (subject + HTML body).
-   - Threads archived (unless category is in `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE`).
    - Label `🤖 EmailSummary/⚠️ ActionRequired` attached when `actionItem` is not `None`.
+   - Threads archived afterwards (unless category is in `EMAIL_CATEGORIES_SKIPPED_FOR_ARCHIVE`). Threads with an unknown category are neither labelled nor archived.
 
 ## External Integrations
 
 - **GmailApp**: Search, thread access, move to archive.
 - **MailApp**: Send composed summary email.
-- **UrlFetchApp**: Send HTTPS POST requests to `https://openrouter.ai/api/v1/chat/completions` in parallel batches (`fetchAll`).
-- **PropertiesService**: Read `OPENROUTER_API_KEY` script property for authorization header; read and write the `EMAIL_SEARCH_WATERMARK` script property.
+- **UrlFetchApp**: Send HTTPS POST requests to `https://openrouter.ai/api/v1/chat/completions` in parallel batches (`fetchAll`). Also sends the optional heartbeat GET pings.
+- **PropertiesService**: Read `OPENROUTER_API_KEY` script property for authorization header; read and write the `EMAIL_SEARCH_WATERMARK` script property; read the optional `HEARTBEAT_URL` script property.
 
 ## Error Surfaces
 

@@ -10,6 +10,7 @@ const SOURCE_ORDER = [
   'openrouter.ts',
   'html-format.ts',
   'gmail-actions.ts',
+  'heartbeat.ts',
   'main.ts',
 ];
 
@@ -40,7 +41,10 @@ export function setSandboxValue(name: string, value: unknown): void {
   });
 }
 
-export function runInFreshSandbox<T>(customize: (mocks: GasTestMocks) => void, fn: (api: GasTestGlobals) => T): T {
+export function runInFreshSandbox<T>(
+  customize: (mocks: GasTestMocks) => void,
+  fn: (api: GasTestGlobals) => T,
+): T {
   const mocks = createGasTestMocks();
   customize(mocks);
 

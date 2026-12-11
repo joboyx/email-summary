@@ -17,6 +17,7 @@
 ## Script Properties
 
 - `OPENROUTER_API_KEY`: Required for authenticating to the OpenRouter API. Configure via Apps Script UI (`Project Settings > Script properties`). Remove legacy `OPENAI_API_KEY` after migration.
+- `HEARTBEAT_URL` (optional): Base ping URL of an outside job-monitoring service that uses the "dead man's switch" convention. The daily entry point sends GET `<url>/start`, then GET `<url>` on success or GET `<url>/fail` on failure. The dry run sends nothing. A failed ping is logged and never changes the run.
 - `EMAIL_SEARCH_WATERMARK`: Written by the script; the start time (ISO 8601) of the last fully successful run, used as the search start. Delete it to fall back to the `EMAIL_SEARCH_PREVIOUS_DAYS` window.
 
 ## Apps Script Project Settings (`src/appsscript.json`)

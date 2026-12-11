@@ -37,6 +37,7 @@ This Google Apps Script project assembles a daily digest of recent Gmail message
 - Google Apps Script V8 runtime.
 - GmailApp, MailApp, UrlFetchApp services.
 - Script property `OPENROUTER_API_KEY` for outbound API calls.
+- Optional script property `HEARTBEAT_URL` for run pings to an outside monitoring service.
 - Deployment managed via `clasp` commands in `package.json`.
 
 ## Known Constraints

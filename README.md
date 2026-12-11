@@ -31,19 +31,20 @@
 - **One digest a day.** A time-driven trigger sends one HTML email, `📝 Daily Email Summary for YYYY-MM-DD`, to the Google account that runs the script. Each entry has a one-line summary, the subject, the sender, the category and a link to the original email.
 - **Nine categories.** marketing, personal, social-media, transactions, jobs, spam, newsletter, support and notifications, each with its emoji. The digest is sorted by category, newest first inside a category.
 - **Only the action items that matter.** The model flags an action item only when it is essential or time-sensitive. The digest shows it in a yellow box, and the thread gets the Gmail label `🤖 EmailSummary/⚠️ ActionRequired`.
-- **Inbox cleanup.** After the digest, the script archives every summarized thread except the `personal` category.
+- **Inbox cleanup.** After the digest, the script archives every summarized thread except the `personal` category. A thread whose model category is not one of the nine names stays in the inbox, without a label.
 - **Test switches.** Flags in `src/config.ts` turn sending, archiving and labeling off, so you can test without side effects.
-- **Retry on rate limits.** An OpenRouter HTTP 429 gets up to 3 attempts, 2 seconds apart.
+- **Retry on rate limits and server errors.** An OpenRouter HTTP 429 or 5xx gets up to 3 attempts, 2 seconds apart. Other 4xx errors are not retried.
 - **Loud failures, no lost days.** Any error fails the run, so Apps Script emails you. A failed email does not stop the digest: the digest says how many could not be summarized, those stay in the inbox, then the run fails. The next run searches from the start of the last fully successful run, so it covers the missed period.
+- **Optional heartbeat.** Set `HEARTBEAT_URL` and a job-monitoring service alerts you when the daily run fails or never starts. See [Configuration](#configuration).
 - **Dry run.** Run `dryRunDailySummary` to get a `🧪 DRY RUN` digest with search and model diagnostics; it does not archive, label or move the search start.
 - **Tested TypeScript.** `npm test` runs ESLint with zero warnings, a 100% type-coverage check, the Jest tests and the build.
 
 ## How it works
 
-1. **Search.** Gmail search `in:inbox after:<start of the last successful run>`, without earlier digests. Before the first successful run, the search starts at 00:00 yesterday.
+1. **Search.** Gmail search `in:inbox after:<start of the last successful run>`, without earlier digests and without the Apps Script failure notices. Before the first successful run, the search starts at 00:00 yesterday.
 2. **Summarize.** Each message, without quoted reply text, goes to OpenRouter (`~openai/gpt-luna-latest`, low reasoning effort) in parallel batches of 5. The model returns a category, a summary and an action item.
 3. **Send.** The script builds the HTML digest and sends it to you.
-4. **Archive and label.** The script archives the threads and labels the ones with an action item.
+4. **Label and archive.** The script labels the threads with an action item, then archives the threads.
 
 The TypeScript source is in `src/`. `npm run build` compiles it to `dist/`, and clasp uploads `dist/` to Apps Script. Module map and design notes: [AGENTS.md](AGENTS.md) and [docs/](docs/system-overview.md).
 
@@ -154,6 +155,8 @@ Settings at the top of `src/config.ts`:
 | `OPENROUTER_BATCH_SIZE`                | `5`                       | Requests sent in parallel                              |
 
 The script stores the start of the last fully successful run in the script property `EMAIL_SEARCH_WATERMARK`. Delete it to search from 00:00 yesterday again.
+
+Optional script property `HEARTBEAT_URL`: the base ping URL of a job-monitoring service that uses the common "dead man's switch" convention (healthchecks.io and compatible services). The daily run sends a GET to `<url>/start` when it starts, `<url>` when it succeeds and `<url>/fail` when it fails, with no body or query string. Set the expected schedule in the service, so it also alerts when a run never starts. A failed ping is logged and does not change the run. Without the property, the run sends no ping.
 
 The time zone (`Asia/Manila`) and the OAuth scopes are in `src/appsscript.json`. More detail: [docs/configuration.md](docs/configuration.md).
 

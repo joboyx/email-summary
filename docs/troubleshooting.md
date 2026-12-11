@@ -18,7 +18,7 @@
 - Confirm `OPENROUTER_API_KEY` is set in script properties and has credits/quota on OpenRouter.
 - Remove legacy `OPENAI_API_KEY` if the script was migrated but the old property remains unused.
 - Review response payload in logs (if available) for rate limit or validation errors.
-- HTTP 429 responses retry automatically (3 attempts, 2s delay). Persistent 429s may indicate inbox volume exceeding OpenRouter rate limits — reduce `EMAIL_SEARCH_RESULT_LIMIT` temporarily.
+- HTTP 429 and HTTP 5xx responses retry automatically (3 attempts, 2s delay). Other 4xx responses do not retry. Persistent 429s may indicate inbox volume exceeding OpenRouter rate limits — reduce `EMAIL_SEARCH_RESULT_LIMIT` temporarily.
 
 ## Invalid Emoji Warning
 
@@ -28,6 +28,7 @@
 
 ## Labels Not Appearing
 
+- A thread whose category is not a known name is not labelled or archived, and one warning is logged. Check the model answer and `EMAIL_CATEGORIES`.
 - Ensure `EMAIL_LABEL_ENABLED` is `true`.
 - Check that action item line is not `None` (case-insensitive) in the OpenRouter response.
 - Verify label hierarchy exists; `getOrCreateLabel` logs creation steps.
