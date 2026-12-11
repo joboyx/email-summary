@@ -38,7 +38,7 @@ npm run auth:status
 npx clasp pull
 ```
 
-**Local (`npm start`):** after `setup:local`, run `npm start` or check that `./.clasprc.json` exists and was updated recently.
+**Local (`npm start`):** after `setup:local`, run `npm run dry-run` (a safe sign-in check) or check that `./.clasprc.json` exists and was updated recently.
 
 ## `setup:local` exit code 1
 
@@ -48,7 +48,7 @@ If that happens:
 
 1. Confirm `./.clasprc.json` exists and is recent.
 2. Confirm global auth: `npm run auth:status` and `npx clasp pull`.
-3. Re-run `npm run setup:local` only if `npm start` fails with auth errors.
+3. Re-run `npm run setup:local` only if `npm run dry-run` fails with auth errors.
 
 ## Common errors
 

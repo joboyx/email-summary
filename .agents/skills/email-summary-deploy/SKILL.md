@@ -17,14 +17,15 @@ Run from the **email-summary** repository root (`npm` scripts assume this cwd).
 
 ## Pre-deployment
 
-1. Read `src/config.ts` and confirm production defaults:
+1. Verify the change first with the [email-summary-verify](../email-summary-verify/SKILL.md) skill (local gate, then a remote dry run of the working tree). Deploy only after it passes.
+2. Read `src/config.ts` and confirm production defaults:
    - `EMAIL_SEND_ENABLED = true`
    - `EMAIL_ARCHIVE_ENABLED = true`
    - `EMAIL_LABEL_ENABLED = true`
    - `EMAIL_SEARCH_PREVIOUS_DAYS = 1`
    - `EMAIL_SEARCH_RESULT_LIMIT = undefined`
-2. If any value is wrong, fix it in `src/config.ts` before deploying. Do not deploy with debug flags.
-3. Confirm global clasp auth: `npm run auth:status`.
+3. If any value is wrong, fix it in `src/config.ts` before deploying. Do not deploy with debug flags.
+4. Confirm global clasp auth: `npm run auth:status`.
 
 ## Deployment workflow
 
