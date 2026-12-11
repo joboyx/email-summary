@@ -3,7 +3,7 @@
 ## Missing Daily Digest Email
 
 - Confirm trigger exists and is set to `summarizeAndSendDailyEmail`.
-- Run `npm start` to trigger manually; check execution logs.
+- Run `npm run dry-run` to reproduce safely (it sends a digest to the owner and changes nothing else); check execution logs. `npm start` runs the live job now: it archives and labels threads and moves the search watermark.
 - Ensure `EMAIL_SEND_ENABLED` is `true`.
 - Verify Gmail send quota has not been exceeded.
 
@@ -63,7 +63,7 @@ npm run setup:local
 
 ### `npm run setup:local` exits 1 after "Authorization successful"
 
-Local credentials are often saved anyway. Verify global auth with `npm run auth:status` and `npx clasp pull`, then retry `npm start`.
+Local credentials are often saved anyway. Verify global auth with `npm run auth:status` and `npx clasp pull`, then retry `npm run dry-run`.
 
 ### General checks
 

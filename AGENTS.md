@@ -51,13 +51,15 @@ Apps Script loads all compiled `.js` files in `dist/` into a shared global names
 
 Key configuration variables at the top of `src/config.ts`:
 
-- `EMAIL_SEND_ENABLED`: Controls email sending (set to `false` for testing)
+- `EMAIL_SEND_ENABLED`: Controls email sending
 - `EMAIL_ARCHIVE_ENABLED`: Controls automatic archiving
 - `EMAIL_LABEL_ENABLED`: Controls label management
 - `EMAIL_SEARCH_PREVIOUS_DAYS`: Days to look back when no search watermark is stored (first run)
 - `EMAIL_SEARCH_RESULT_LIMIT`: Limit number of emails processed
 
-`dryRunDailySummary` runs search and summarize, sends the digest only to the owner with a `🧪 DRY RUN · ` subject and a diagnostics block, and never archives, labels, or moves the watermark.
+`dryRunDailySummary` runs search and summarize, sends the digest only to the owner with a `🧪 DRY RUN · ` subject and a diagnostics block, and never archives, labels, or moves the watermark. It sends the same heartbeat pings as the daily run.
+
+The write flags above do **not** stop the watermark from moving: a live run with the flags off still saves the watermark, so the next real run skips that mail. To test against the real mailbox, use the dry run (`npm run dry-run:push`), never the live entry point with the flags off.
 
 ## Development Commands
 
@@ -83,11 +85,17 @@ See `docs/clasp-auth.md` for dual-auth details and troubleshooting (`invalid_gra
 # Compile TypeScript to dist/
 npm run build
 
-# Run the main function directly (builds first; uses already-pushed Apps Script HEAD)
+# Run the live entry point (builds first; uses already-pushed Apps Script HEAD). Not a test: it archives, labels and moves the watermark
 npm start
 
 # Push local changes to Apps Script HEAD, then run summarizeAndSendDailyEmail once
 npm run start:push
+
+# Run dryRunDailySummary once on the code already on Apps Script HEAD (no archive, label or watermark change)
+npm run dry-run
+
+# Push the working tree to Apps Script HEAD, then run dryRunDailySummary once (the daily trigger keeps its deployed version)
+npm run dry-run:push
 
 # Local verification: lint with zero warnings, type coverage, Jest (TypeScript tests), and build
 npm test
@@ -101,6 +109,10 @@ npm run watch
 # Watch logs in browser
 npm run watch:open
 ```
+
+### Verification
+
+To prove a change on Google's side without changing the mailbox, follow the `email-summary-verify` skill (`.agents/skills/email-summary-verify/SKILL.md`): local gate, sign-in check, a remote dry run of the working tree, and what only the first scheduled run after a deploy can prove. Run it before `npm run deploy` (`email-summary-deploy` skill).
 
 ### Deployment Management
 
@@ -212,7 +224,7 @@ One-time UI setup in Apps Script → Triggers, bound to `meta.activeDeploymentVe
 
 ### Debugging
 
-- Set debug flags to `false` for testing without side effects
+- The debug flags do not make a live run side-effect free: the watermark still moves. Test with the dry run instead
 - Use `console.log` statements throughout for debugging
 - Gmail search strings are logged for verification
 
@@ -221,7 +233,7 @@ One-time UI setup in Apps Script → Triggers, bound to `meta.activeDeploymentVe
 - `summarizeAndSendDailyEmail` logs and rethrows every error, so Apps Script marks the run failed and emails the owner
 - A failed email does not stop the run: the digest is sent with a "N email(s) could not be summarized" line, its thread is not archived or labelled, then the run throws
 - The watermark moves only after a run with send, label, and archive done and zero failed emails, so the next run covers a failed run's period
-- Run heartbeat (`src/heartbeat.ts`, only `summarizeAndSendDailyEmail`): with `HEARTBEAT_URL` set, the run sends a GET to `<url>/start` before the work, `<url>` after a fully successful run, and `<url>/fail` when it throws; the monitoring service alerts when the run fails or never starts. Without the property it logs one "heartbeat: off" line. Pings send no body or query string (error text can hold email subjects). A failed ping or a non-2xx answer is logged with `console.error` and never changes the run. The dry run sends no heartbeat
+- Run heartbeat (`src/heartbeat.ts`, `runWithHeartbeat` wraps both entry points): with `HEARTBEAT_URL` set, the run sends a GET to `<url>/start` before the work, `<url>` after a fully successful run, and `<url>/fail` when it throws; the monitoring service alerts when the run fails or never starts. Without the property it logs one "heartbeat: off" line. Pings send no body or query string (error text can hold email subjects). A failed ping or a non-2xx answer is logged with `console.error` and never changes the run. The dry run sends the same pings, so the monitoring service counts a dry run as a run
 
 ### Performance Considerations
 

@@ -55,10 +55,7 @@ function runDailySummary(dryRun: boolean): DailySummaryRun {
  * @returns Success result for clasp runs.
  */
 function summarizeAndSendDailyEmail(): DailySummaryResult {
-  const heartbeatUrl = getHeartbeatUrl();
-  sendHeartbeat(heartbeatUrl, 'start');
-
-  try {
+  return runWithHeartbeat('summarizeAndSendDailyEmail', () => {
     const { runStart, failed } = runDailySummary(false);
 
     if (failed.length > 0) {
@@ -70,24 +67,23 @@ function summarizeAndSendDailyEmail(): DailySummaryResult {
     }
 
     saveSearchWatermark(runStart);
-    sendHeartbeat(heartbeatUrl, 'success');
     return { success: true, message: 'Email summary processed successfully' };
-  } catch (error) {
-    console.error('Error in summarizeAndSendDailyEmail:', error);
-    sendHeartbeat(heartbeatUrl, 'fail');
-    throw error;
-  }
+  });
 }
 
 /**
  * Manual test entry point: run search and summarize like the daily run, then send the digest
  * only to the owner with a `🧪 DRY RUN` subject and diagnostics. No archive, label, or watermark change.
+ * When the `HEARTBEAT_URL` script property is set, the dry run pings start, then success or fail,
+ * like the daily run; the monitoring service counts it as a run.
  * @returns Success result with the number of emails that could not be summarized.
  */
 function dryRunDailySummary(): DailySummaryResult {
-  const { failed } = runDailySummary(true);
-  return {
-    success: true,
-    message: `Dry run digest sent; ${failed.length} email(s) could not be summarized`,
-  };
+  return runWithHeartbeat('dryRunDailySummary', () => {
+    const { failed } = runDailySummary(true);
+    return {
+      success: true,
+      message: `Dry run digest sent; ${failed.length} email(s) could not be summarized`,
+    };
+  });
 }

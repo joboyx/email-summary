@@ -55,14 +55,16 @@ Requires **global** clasp auth only (`npm run setup:global`).
 ## Testing the Deployment
 
 ```bash
-# Push local dist/ to Apps Script HEAD, then run once (safe for debug flags in config.ts)
-npm run start:push
+# Push the working tree to Apps Script HEAD, then run the dry run once
+npm run dry-run:push
 
-# Run only (uses whatever is already on Apps Script HEAD)
-npm start
+# Run the dry run only (uses whatever is already on Apps Script HEAD)
+npm run dry-run
 ```
 
-`start:push` updates **HEAD** only — it does **not** redeploy the versioned deployment bound to the daily trigger. Use `npm run deploy` when ready to promote production settings.
+The dry run sends a digest to the owner and does not archive, label, or move the search watermark. `npm start` and `npm run start:push` run the live entry point (`summarizeAndSendDailyEmail`): they archive and label real threads and move the watermark, so they are not tests. The debug flags in `config.ts` do not make a live run safe, because the watermark still moves.
+
+`dry-run:push` updates **HEAD** only — it does **not** redeploy the versioned deployment bound to the daily trigger. Use `npm run deploy` when ready to promote production settings.
 
 `npm test` is local-only verification: lint with zero warnings, type coverage on `src/`, Jest tests in `test/`, and the TypeScript build.
 

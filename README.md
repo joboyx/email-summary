@@ -33,11 +33,11 @@
 - **Nine categories.** marketing, personal, social-media, transactions, jobs, spam, newsletter, support and notifications, each with its emoji. Inside each section the digest is sorted by category, newest first inside a category.
 - **Only the action items that matter.** The model flags an action item only when it is essential or time-sensitive. The digest also shows it in a yellow box in the entry, and the thread gets the Gmail label `🤖 EmailSummary/⚠️ ActionRequired`.
 - **Inbox cleanup.** After the digest, the script archives every summarized thread except the `personal` category. A thread whose model category is not one of the nine names stays in the inbox, without a label.
-- **Test switches.** Flags in `src/config.ts` turn sending, archiving and labeling off, so you can test without side effects.
+- **Switches.** Flags in `src/config.ts` turn sending, archiving and labeling off. They do not stop a live run from moving the search start, so the next real run skips that mail: to test, use the dry run.
 - **Retry on rate limits and server errors.** An OpenRouter HTTP 429 or 5xx gets up to 3 attempts, 2 seconds apart. Other 4xx errors are not retried.
 - **Loud failures, no lost days.** Any error fails the run, so Apps Script emails you. A failed email does not stop the digest: the digest says how many could not be summarized, those stay in the inbox, then the run fails. The next run searches from the start of the last fully successful run, so it covers the missed period.
 - **Optional heartbeat.** Set `HEARTBEAT_URL` and a job-monitoring service alerts you when the daily run fails or never starts. See [Configuration](#configuration).
-- **Dry run.** Run `dryRunDailySummary` to get a `🧪 DRY RUN` digest with search and model diagnostics; it does not archive, label or move the search start.
+- **Dry run.** Run `dryRunDailySummary` (`npm run dry-run`) to get a `🧪 DRY RUN` digest with search and model diagnostics; it does not archive, label or move the search start. It sends the same heartbeat pings as the daily run.
 - **Tested TypeScript.** `npm test` runs ESLint with zero warnings, a 100% type-coverage check, the Jest tests and the build.
 
 ## How it works
@@ -130,13 +130,17 @@ The TypeScript source is in `src/`. `npm run build` compiles it to `dist/`, and 
 
 ## Usage
 
-| Command              | Effect                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| `npm start`          | Build, then run `summarizeAndSendDailyEmail` once on the pushed Apps Script code     |
-| `npm run start:push` | Build, push to Apps Script HEAD, then run `summarizeAndSendDailyEmail` once          |
-| `npm test`           | Local verification: lint with zero warnings, type coverage, Jest tests and the build |
-| `npm run watch`      | Watch the logs in the terminal                                                       |
-| `npm run watch:open` | Open the logs in a browser                                                           |
+| Command                | Effect                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `npm start`            | Build, then run `summarizeAndSendDailyEmail` once on the pushed Apps Script code                                  |
+| `npm run start:push`   | Build, push to Apps Script HEAD, then run `summarizeAndSendDailyEmail` once                                       |
+| `npm run dry-run`      | Build, then run `dryRunDailySummary` once on the pushed Apps Script HEAD code                                     |
+| `npm run dry-run:push` | Build, push to Apps Script HEAD, then run `dryRunDailySummary` once; the daily trigger keeps its deployed version |
+| `npm test`             | Local verification: lint with zero warnings, type coverage, Jest tests and the build                              |
+| `npm run watch`        | Watch the logs in the terminal                                                                                    |
+| `npm run watch:open`   | Open the logs in a browser                                                                                        |
+
+`npm start` and `npm run start:push` are real runs: they archive, label and move the search start. To test against your real mailbox without changes, use the dry run. To verify a change end to end, use the [email-summary-verify](.agents/skills/email-summary-verify/SKILL.md) skill.
 
 ## Configuration
 
@@ -157,7 +161,7 @@ Settings at the top of `src/config.ts`:
 
 The script stores the start of the last fully successful run in the script property `EMAIL_SEARCH_WATERMARK`. Delete it to search from 00:00 yesterday again.
 
-Optional script property `HEARTBEAT_URL`: the base ping URL of a job-monitoring service that uses the common "dead man's switch" convention (healthchecks.io and compatible services). The daily run sends a GET to `<url>/start` when it starts, `<url>` when it succeeds and `<url>/fail` when it fails, with no body or query string. Set the expected schedule in the service, so it also alerts when a run never starts. A failed ping is logged and does not change the run. Without the property, the run sends no ping.
+Optional script property `HEARTBEAT_URL`: the base ping URL of a job-monitoring service that uses the common "dead man's switch" convention (healthchecks.io and compatible services). The daily run sends a GET to `<url>/start` when it starts, `<url>` when it succeeds and `<url>/fail` when it fails, with no body or query string. Set the expected schedule in the service, so it also alerts when a run never starts. A failed ping is logged and does not change the run. Without the property, the run sends no ping. The dry run sends the same pings, so the monitoring service counts a dry run as a run.
 
 The time zone (`Asia/Manila`) and the OAuth scopes are in `src/appsscript.json`. More detail: [docs/configuration.md](docs/configuration.md).
 
@@ -190,7 +194,9 @@ After making local changes and testing, follow these steps to deploy to producti
 3. **Commit (optional):**
    Commit `package.json` if you want the updated `activeDeploymentVersion` tracked in git.
 
-### Automated deployment (agent skill)
+### Automated verification and deployment (agent skills)
+
+Before a deploy, use the [email-summary-verify](.agents/skills/email-summary-verify/SKILL.md) skill to prove a change on Google's side with a dry run of your working tree. It does not change the mailbox.
 
 Use the [email-summary-deploy](.agents/skills/email-summary-deploy/SKILL.md) skill in your AI agent (Cursor, Codex, Claude Code, etc.) to run the full flow: config validation, deploy, deployment ID update, cleanup, and optional commit. If you prefer to execute each step manually, follow the procedures in Deployment Steps above.
 

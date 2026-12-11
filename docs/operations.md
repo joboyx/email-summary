@@ -8,7 +8,7 @@
 ## Troubleshooting Workflow
 
 1. Check Apps Script dashboard for failed executions and error messages.
-2. Run `npm start` locally to reproduce issues with live data.
+2. Run `npm run dry-run` to reproduce issues with live data without changing the mailbox (`npm start` is the live run: it archives, labels and moves the search watermark).
 3. Verify status of Gmail quota and OpenRouter usage/credits.
 4. Inspect script properties to ensure `OPENROUTER_API_KEY` remains valid.
 5. Review `docs/troubleshooting.md` for issue-specific remediation steps.

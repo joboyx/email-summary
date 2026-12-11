@@ -305,14 +305,71 @@ describe('run heartbeat', () => {
       expect.stringContaining('heartbeat success: request failed:'),
     ]);
   });
+});
 
-  test('the dry run sends no heartbeat', () => {
+describe('dry run heartbeat', () => {
+  test('pings start before the work and success after the digest, and still changes nothing else', () => {
     globalThis.gasTestMocks.scriptProperties.HEARTBEAT_URL = HEARTBEAT_URL;
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+    seedOneEmail(globalThis.gasTestMocks, ACTION_REPLY);
+    globalThis.gasTestMocks.urlFetchResponses.push(HEARTBEAT_OK);
+
+    const result = gas().dryRunDailySummary();
+
+    expect(result).toEqual({
+      success: true,
+      message: 'Dry run digest sent; 0 email(s) could not be summarized',
+    });
+    expect(globalThis.gasTestMocks.urlFetchCalls.map((call) => call.url)).toEqual([
+      `${HEARTBEAT_URL}/start`,
+      'https://openrouter.ai/api/v1/chat/completions',
+      HEARTBEAT_URL,
+    ]);
+    const { sentEmails, archivedThreadIds, labelAssignments, scriptPropertyWrites } =
+      globalThis.gasTestMocks;
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].subject).toMatch(/^🧪 DRY RUN · /);
+    expect(archivedThreadIds).toEqual([]);
+    expect(labelAssignments).toEqual([]);
+    expect(scriptPropertyWrites).toEqual([]);
+  });
+
+  test('pings fail when the dry run throws, and rethrows the original error', () => {
+    let sandboxMocks: GasTestMocks | undefined;
+
+    runInFreshSandbox(
+      (mocks) => {
+        mocks.scriptProperties.OPENROUTER_API_KEY = null;
+        mocks.scriptProperties.HEARTBEAT_URL = HEARTBEAT_URL;
+        mocks.urlFetchResponses.push(HEARTBEAT_OK, HEARTBEAT_OK);
+        sandboxMocks = mocks;
+      },
+      (api) => {
+        expect(() => api.dryRunDailySummary()).toThrow(
+          'OPENROUTER_API_KEY script property is not set',
+        );
+      },
+    );
+
+    expect(heartbeatUrls(sandboxMocks)).toEqual([
+      `${HEARTBEAT_URL}/start`,
+      `${HEARTBEAT_URL}/fail`,
+    ]);
+    expect(sandboxMocks?.sentEmails).toEqual([]);
+    expect(sandboxMocks?.scriptPropertyWrites).toEqual([]);
+  });
+
+  test('sends no ping and logs one line when the URL is not set', () => {
     seedOneEmail(globalThis.gasTestMocks, ACTION_REPLY);
 
     gas().dryRunDailySummary();
 
-    expect(heartbeatUrls()).toEqual([]);
+    expect(globalThis.gasTestMocks.urlFetchCalls.map((call) => call.url)).toEqual([
+      'https://openrouter.ai/api/v1/chat/completions',
+    ]);
+    expect(
+      globalThis.gasTestMocks.consoleLogs.filter((line) => line.startsWith('heartbeat')),
+    ).toEqual(['heartbeat: off (script property HEARTBEAT_URL is not set)']);
     expect(globalThis.gasTestMocks.sentEmails).toHaveLength(1);
   });
 });

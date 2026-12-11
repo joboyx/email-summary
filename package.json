@@ -15,6 +15,8 @@
     "auth:status": "clasp login --status",
     "start": "npm run build && clasp run summarizeAndSendDailyEmail",
     "start:push": "npm run build && clasp push --force && clasp run summarizeAndSendDailyEmail",
+    "dry-run": "npm run build && clasp run dryRunDailySummary",
+    "dry-run:push": "npm run build && clasp push --force && clasp run dryRunDailySummary",
     "test": "npm run lint && npm run type-coverage && npm run test:unit && npm run build",
     "test:unit": "node scripts/build-test-bundle.mjs && jest --coverage",
     "test:unit:watch": "node scripts/build-test-bundle.mjs && jest --watch",
