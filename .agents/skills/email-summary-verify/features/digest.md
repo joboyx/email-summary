@@ -4,7 +4,9 @@ Each morning the owner gets one HTML email, `📝 Daily Email Summary for YYYY-M
 
 ## Sub-features
 
-- `digest-subject` uses `📝 Daily Email Summary for <date>`, with the `🧪 DRY RUN · ` prefix on a dry run.
+- `digest-subject` uses `📝 Daily Email Summary for <date>`, then ` · N need you`, ` · 1 needs you` or ` · nothing needs you`, with the `🧪 DRY RUN · ` prefix on a dry run.
+- `digest-needs-you` starts the mail with a yellow block `⚠️ N need you` that lists each action item with its sender and an `Open →` link, or a green line `✅ Nothing needs you today`; a counts line follows (`N emails handled:` and a count per category).
+- `digest-sections` lists the emails with an action item under `Needs you (N)`, then the others under `Everything else (M)`; an empty section has no heading.
 - `digest-entry` shows summary, `Subject:`, `From:`, `Category:` and the original-email link for each email.
 - `digest-order` sorts entries by category, then newest first.
 - `digest-legend` lists the nine categories with emoji and description.
@@ -24,7 +26,8 @@ Preconditions:
 - The inbox has at least one message newer than the stored watermark, or the check covers only the empty-digest shape.
 
 - **Trigger.** Run `npm run dry-run:push 2>&1 | tee "$EV/dry-run.log"`. The result is `{ success: true, message: 'Dry run digest sent; N email(s) could not be summarized' }`.
-- **Subject.** Search the mailbox for `subject:"DRY RUN" newer_than:1h`. One new email, subject `🧪 DRY RUN · 📝 Daily Email Summary for <today>`, sent to the owner.
+- **Subject.** Search the mailbox for `subject:"DRY RUN" newer_than:1h`. One new email, subject `🧪 DRY RUN · 📝 Daily Email Summary for <today>` plus the needs-you suffix, sent to the owner.
+- **Needs you.** The number in the subject, in the top block heading and in the `Needs you (N)` section heading is the same, and equals the number of entries with a yellow action box. With none, the subject ends ` · nothing needs you` and the top line is green.
 - **Entries.** In that email, each entry has the summary line, `Subject:`, `From:`, `Category:` and `View Original Email →`. `Messages found` minus `Failed` equals `Summarized`, and the entry count equals `Summarized`.
 - **Diagnostics.** The `Dry run diagnostics` block shows all seven lines; `Resolved model` matches the `OpenRouter resolved model:` log line.
 - **Proved by.** `SKILL.md` step 3 (command result, digest in the inbox). The real (non-prefixed) subject is proved only by the first scheduled run after a deploy (`SKILL.md` step 4).
@@ -33,6 +36,5 @@ Preconditions:
 ## Gotchas
 
 - The subject date is the UTC date (`toISOString`), not the date in the script time zone. A morning run in a time zone ahead of UTC can show the previous day's date. Match the digest by the `DRY RUN` prefix and the arrival time, not by the date.
-- The digest text says "yesterday's emails" even when the window is shorter or longer.
 - An empty window still sends a digest with no entries.
 - `EMAIL_SEND_ENABLED = false` makes the run return success with no digest. A success result without a digest is not a pass.

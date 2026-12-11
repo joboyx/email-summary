@@ -374,6 +374,84 @@ describe('dry run heartbeat', () => {
   });
 });
 
+const NO_ACTION_REPLY = 'category: newsletter\nsummary: 📰 Weekly roundup\nactionItem: None';
+
+/**
+ * One thread per model reply, each with one message; the replies are queued in thread order.
+ */
+function seedEmails(mocks: GasTestMocks, replies: string[]): void {
+  replies.forEach((reply, index) => {
+    createMockThread(mocks, {
+      id: `thread-${index + 1}`,
+      messages: [{ id: `message-${index + 1}`, date: new Date('2026-05-21T01:00:00.000Z') }],
+    });
+    mocks.urlFetchResponses.push(openRouterReply(reply));
+  });
+}
+
+/**
+ * Subject of the one digest a run sends. The sandbox loads the source under the fake clock,
+ * so the date in the subject is the run date.
+ */
+function sentSubject(replies: string[], run: (api: GasTestGlobals) => void): string {
+  let sandboxMocks: GasTestMocks | undefined;
+  runInFreshSandbox((mocks) => {
+    seedEmails(mocks, replies);
+    sandboxMocks = mocks;
+  }, run);
+  expect(sandboxMocks?.sentEmails).toHaveLength(1);
+  return sandboxMocks?.sentEmails[0].subject ?? '';
+}
+
+describe('digest subject', () => {
+  test.each([
+    {
+      name: 'no action item',
+      replies: [NO_ACTION_REPLY],
+      live: '📝 Daily Email Summary for 2026-05-21 · nothing needs you',
+      dryRun: '🧪 DRY RUN · 📝 Daily Email Summary for 2026-05-21 · nothing needs you',
+    },
+    {
+      name: 'one action item',
+      replies: [ACTION_REPLY, NO_ACTION_REPLY],
+      live: '📝 Daily Email Summary for 2026-05-21 · 1 needs you',
+      dryRun: '🧪 DRY RUN · 📝 Daily Email Summary for 2026-05-21 · 1 needs you',
+    },
+    {
+      name: 'two action items',
+      replies: [ACTION_REPLY, NO_ACTION_REPLY, ACTION_REPLY],
+      live: '📝 Daily Email Summary for 2026-05-21 · 2 need you',
+      dryRun: '🧪 DRY RUN · 📝 Daily Email Summary for 2026-05-21 · 2 need you',
+    },
+  ])(
+    'ends with the answer for $name, in the live run and the dry run',
+    ({ replies, live, dryRun }) => {
+      expect(sentSubject(replies, (api) => api.summarizeAndSendDailyEmail())).toBe(live);
+      expect(sentSubject(replies, (api) => api.dryRunDailySummary())).toBe(dryRun);
+    },
+  );
+
+  test('still starts with the text the inbox search excludes', () => {
+    let sandboxMocks: GasTestMocks | undefined;
+    runInFreshSandbox(
+      (mocks) => {
+        seedEmails(mocks, [ACTION_REPLY, ACTION_REPLY]);
+        sandboxMocks = mocks;
+      },
+      (api) => {
+        api.summarizeAndSendDailyEmail();
+      },
+    );
+
+    const excludedSubject = /-subject:"([^"]+)"/.exec(sandboxMocks?.gmailSearchQueries[0] ?? '');
+    expect(excludedSubject?.[1]).toBe('📝 Daily Email Summary');
+    expect(sandboxMocks?.sentEmails[0].subject).toBe(
+      '📝 Daily Email Summary for 2026-05-21 · 2 need you',
+    );
+    expect(sandboxMocks?.sentEmails[0].subject?.startsWith('📝 Daily Email Summary')).toBe(true);
+  });
+});
+
 describe('dryRunDailySummary', () => {
   test('sends one prefixed digest with diagnostics and changes nothing else', () => {
     globalThis.gasTestMocks.scriptProperties.EMAIL_SEARCH_WATERMARK = WATERMARK;

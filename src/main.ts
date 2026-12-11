@@ -15,6 +15,7 @@ function runDailySummary(dryRun: boolean): DailySummaryRun {
   const searchWindow = getSearchWindow();
   const { searchString, emails } = getInboxEmailsSince(searchWindow.start);
   const { summaries, failed, modelTimeMs, resolvedModel } = summarizeEmails(emails);
+  const subject = formatDigestSubject(summaries);
 
   if (dryRun) {
     const diagnostics: DailySummaryDiagnostics = {
@@ -28,12 +29,12 @@ function runDailySummary(dryRun: boolean): DailySummaryRun {
     };
     sendSummaryEmail(
       formatSummariesAsHTML(summaries, failed.length, diagnostics),
-      `${EMAIL_DRY_RUN_SUBJECT_PREFIX}${EMAIL_SUBJECT}`,
+      `${EMAIL_DRY_RUN_SUBJECT_PREFIX}${subject}`,
     );
     return { runStart, failed };
   }
 
-  sendSummaryEmail(formatSummariesAsHTML(summaries, failed.length));
+  sendSummaryEmail(formatSummariesAsHTML(summaries, failed.length), subject);
   const unknownCategory = summaries.filter((summary) => !isKnownCategory(summary.category));
   unknownCategory.forEach((summary) => {
     console.warn(`Unknown category, not archived or labelled: ${explainEmail(summary)}`);

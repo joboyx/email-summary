@@ -39,7 +39,7 @@ interface GasTestGlobals {
     failedCount: number,
     diagnostics?: DailySummaryDiagnostics,
   ) => string;
-  sendSummaryEmail: (formattedSummary: string, subject?: string) => void;
+  sendSummaryEmail: (formattedSummary: string, subject: string) => void;
   archiveThreads: (emails: EmailSummary[]) => void;
   addLabels: (emails: EmailSummary[]) => void;
   getOrCreateLabel: (labelName: string) => GoogleAppsScript.Gmail.GmailLabel;
