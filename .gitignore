@@ -1,7 +1,10 @@
 # agent docs
 !.agents/
+!.claude/
 !CLAUDE.md
 !AGENTS.md
+.claude/worktrees/
+.claude/settings.local.json
 
 # Google Apps Script
 .clasp.json
